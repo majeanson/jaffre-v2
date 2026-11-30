@@ -29,7 +29,7 @@
     "@axe-core/playwright": "^4.14.0",
     "@cloudflare/vitest-plugin": "^1.9.2",
     "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.15.0",
     "fast-check": "^4.11.0",
