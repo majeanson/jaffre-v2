@@ -4,10 +4,15 @@ import { fileURLToPath } from 'node:url';
 /**
  * E2E suite: builds the web app, then runs the real stack — the Cloudflare
  * Worker (wrangler dev) serving the built SPA plus the GameRoom Durable
- * Object — on port 8788. Bots act on 700ms server alarms (750ms client-side
- * in practice mode), so a full round takes ~30s: timeouts are generous.
+ * Object — on port 8788 (or E2E_PORT). Bots act on 700ms server alarms
+ * (750ms client-side in practice mode), so a full round takes ~30s: timeouts
+ * are generous.
  */
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+// 8788 unless E2E_PORT says otherwise: an unattended DevHub job sets it to a
+// free port, so two suites (or a dev server) never fight over 8788.
+const PORT = Number(process.env['E2E_PORT']) || 8788;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -18,7 +23,7 @@ export default defineConfig({
   retries: process.env['CI'] === undefined ? 0 : 1,
   reporter: [['list']],
   use: {
-    baseURL: 'http://127.0.0.1:8788',
+    baseURL: ORIGIN,
     trace: 'retain-on-failure',
     // Entrance animations (rise-in/pop-in) are gated on no-preference, so this
     // renders them at their final state instantly. Without it, axe can read an
@@ -54,10 +59,9 @@ export default defineConfig({
     // secret (≥32 chars — see isUsableSecret) and the migrations are applied
     // to wrangler's local D1 store first, so /api/auth/* and /api/history,
     // /api/stats run for real in e2e instead of returning 503.
-    command:
-      'npm run build -w apps/web && npx wrangler d1 migrations apply jaffre --local --config apps/server/wrangler.toml && npx wrangler dev --config apps/server/wrangler.toml --port 8788 --var SESSION_SECRET:jaffre-e2e-only-dummy-secret-0123456789abcdef',
+    command: `npm run build -w apps/web && npx wrangler d1 migrations apply jaffre --local --config apps/server/wrangler.toml && npx wrangler dev --config apps/server/wrangler.toml --port ${PORT} --var SESSION_SECRET:jaffre-e2e-only-dummy-secret-0123456789abcdef`,
     cwd: repoRoot,
-    url: 'http://127.0.0.1:8788/api/health',
+    url: `${ORIGIN}/api/health`,
     reuseExistingServer: false,
     timeout: 240_000,
   },

@@ -9,6 +9,10 @@ import { fileURLToPath } from 'node:url';
  * the normal e2e suite: separate testDir).
  */
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+// 8788 unless E2E_PORT says otherwise: an unattended DevHub job sets it to a
+// free port, so two suites (or a dev server) never fight over 8788.
+const PORT = Number(process.env['E2E_PORT']) || 8788;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: './e2e-shots',
@@ -21,15 +25,14 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   use: {
-    baseURL: 'http://127.0.0.1:8788',
+    baseURL: ORIGIN,
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command:
-      'npm run build -w apps/web && npx wrangler dev --config apps/server/wrangler.toml --port 8788',
+    command: `npm run build -w apps/web && npx wrangler dev --config apps/server/wrangler.toml --port ${PORT}`,
     cwd: repoRoot,
-    url: 'http://127.0.0.1:8788/api/health',
+    url: `${ORIGIN}/api/health`,
     reuseExistingServer: false,
     timeout: 240_000,
   },
