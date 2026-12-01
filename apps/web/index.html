@@ -46,6 +46,23 @@
     <title>Jaffre</title>
   </head>
   <body>
+    <!-- No-JS visitors and fetchers otherwise see only the title. Plain
+         semantic HTML only — no inline style/script or external resources
+         (CSP in securityHeaders.ts) — and kept OUTSIDE #root so nothing
+         flashes before React mounts. -->
+    <noscript>
+      <h1>Jaffre</h1>
+      <p>
+        A four-player trick-taking card game. Bid, take the tricks, first team to 41. Practice
+        against bots or play online with friends.
+      </p>
+      <p>Jaffre needs JavaScript to run — turn it on to play.</p>
+      <p lang="fr-CA">
+        Un jeu de cartes à quatre : mise, prends les levées, la première équipe à 41 gagne.
+        Pratique-toi contre l'ordi ou joue en ligne avec tes amis.
+      </p>
+      <p lang="fr-CA">Jaffre a besoin de JavaScript — active-le pour jouer.</p>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
