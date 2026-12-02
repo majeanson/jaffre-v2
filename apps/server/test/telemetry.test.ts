@@ -1,5 +1,15 @@
 import { SELF, env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
+import worker from '../src/index.js';
+import type { Env } from '../src/env.js';
+
+const fakeAssets = {
+  fetch: async () => new Response('shell', { status: 200 }),
+} as unknown as Fetcher;
+
+// worker.fetch's declared ExecutionContext third arg is never read — same
+// direct-call cast securityHeaders.test.ts / join.test.ts use.
+const fetchAs = worker.fetch as unknown as (request: Request, env: Env) => Promise<Response>;
 
 describe('POST /api/telemetry', () => {
   it('accepts a valid report and responds 204 with no body', async () => {
@@ -55,13 +65,16 @@ describe('POST /api/telemetry', () => {
   });
 
   it('only matches POST — other methods fall through to routing, not the handler', async () => {
-    // No ASSETS binding in the test env (see wrangler.test.toml), so an
-    // unmatched route can't be exercised end-to-end here; instead confirm
-    // GET isn't dispatched to handleTelemetry by checking it never 204s.
-    const resp = await SELF.fetch('https://example.com/api/telemetry', {
-      method: 'GET',
-    }).catch(() => null);
-    expect(resp === null || resp.status !== 204).toBe(true);
+    // No ASSETS binding in the test env (see wrangler.test.toml), so SELF.fetch
+    // can't reach the asset fallback — it throws there. Call worker.fetch
+    // directly with a fake ASSETS instead: a GET must land on that fallback
+    // (its 200 'shell'), never on handleTelemetry's 204.
+    const res = await fetchAs(new Request('https://example.com/api/telemetry', { method: 'GET' }), {
+      ...(env as unknown as Env),
+      ASSETS: fakeAssets,
+    });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('shell');
   });
 });
 
