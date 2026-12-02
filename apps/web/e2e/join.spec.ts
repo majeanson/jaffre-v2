@@ -21,6 +21,15 @@ test('the worker serves /join/<code> with live tags and the boot script', async 
   expect(body).toContain(`history.replaceState(null,"","/#room/${room}")`);
 });
 
+test('robots.txt is served as text, not the SPA fallback', async ({ request }) => {
+  const res = await request.get('/robots.txt');
+  expect(res.status()).toBe(200);
+  expect(res.headers()['content-type']).toContain('text/plain');
+  const body = await res.text();
+  expect(body).toContain('User-agent: *');
+  expect(body).toContain('Disallow: /api/');
+});
+
 test('a mixed-case /join link lands seated-picker-ready in the room', async ({ page }) => {
   const tail = Math.random().toString(36).slice(2, 8);
   await page.goto(`/join/E2E-Mixed-${tail}`);

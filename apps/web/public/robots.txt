@@ -1,0 +1,6 @@
+# /join/ stays crawlable on purpose: those pages exist so link scrapers can
+# unfurl share links (apps/server/src/routes/join.ts).
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /ws/
