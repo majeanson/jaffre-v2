@@ -103,8 +103,9 @@ export default defineConfig({
         id: '/',
         name: 'Jaffre',
         short_name: 'Jaffre',
+        // Bilingual (EN · fr-QC): a manifest has one description and no language signal (same reasoning as joinCopy).
         description:
-          'A four-player trick-taking card game. Bid, take the tricks, first team to 41.',
+          'A four-player trick-taking card game. Bid, take the tricks, first team to 41 · Jeu de levées à quatre en équipes : mise, prends les levées, première équipe à 41.',
         start_url: '/',
         // fullscreen hides Android's status bar for a true arcade cabinet;
         // browsers without it fall down the spec chain to standalone.
