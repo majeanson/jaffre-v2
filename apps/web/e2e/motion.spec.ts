@@ -81,13 +81,22 @@ async function watchTiles(
  * Returns null when the window caught no complete departure (i.e. it started
  * mid-sweep and never saw a fresh one), so a flaky window fails loudly rather
  * than silently comparing garbage.
+ *
+ * A settled frame ARMS the detector and the first going frame after it is the
+ * onset — the two need not be adjacent. The SNAP ease drops a card ~0.1 of
+ * opacity per frame, so one rAF sample often lands in the 0.9–0.95 band
+ * (neither settled nor going); requiring adjacency made the onset depend on
+ * frame phase and failed CI intermittently.
  */
 function departureTimes(frames: readonly Frame[]): readonly number[] | null {
   const settled = (f: Frame) => f.cards.length === 4 && f.cards.every((c) => c.opacity > 0.95);
   const going = (f: Frame) => f.cards.some((c) => c.opacity < 0.9);
+  let armed = false;
   let onset = -1;
-  for (let i = 1; i < frames.length; i++) {
-    if (settled(frames[i - 1] as Frame) && going(frames[i] as Frame)) {
+  for (let i = 0; i < frames.length; i++) {
+    const f = frames[i] as Frame;
+    if (settled(f)) armed = true;
+    else if (armed && going(f)) {
       onset = i;
       break;
     }
@@ -95,7 +104,7 @@ function departureTimes(frames: readonly Frame[]): readonly number[] | null {
   if (onset < 0) return null;
   const times: number[] = [];
   for (let card = 0; card < 4; card++) {
-    const hit = frames.slice(onset - 1).find((f) => (f.cards[card]?.opacity ?? 1) < 0.9)?.t;
+    const hit = frames.slice(onset).find((f) => (f.cards[card]?.opacity ?? 1) < 0.9)?.t;
     if (hit === undefined) return null;
     times.push(hit);
   }
