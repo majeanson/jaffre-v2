@@ -94,19 +94,19 @@ const T: Record<
     home: 'Home',
     dealing: 'Dealing…',
     error: 'Your record needs the online server. Play a room game and it will show up here.',
-    offlineError: "You're offline. Your record needs the online server — reconnect to see it.",
+    offlineError: "You're offline. Your record needs the online server. Reconnect to see it.",
     noGames: 'No games yet',
     noGamesBody:
-      'Play your first hand and the book starts filling in — win rate, streak, and the people you sit with.',
-    practiceNote: 'Practice games against bots stay off the record — only room games count.',
+      'Play your first hand and the book starts filling in: win rate, streak, and the people you sit with.',
+    practiceNote: 'Practice games against bots stay off the record. Only room games count.',
     winRate: 'Win rate · all time',
     wonCount: (n) => `${String(n)} won`,
-    lastGames: (n, wins) => `Last ${String(n)} games — ${String(wins)} won.`,
+    lastGames: (n, wins) => `Last ${String(n)} games: ${String(wins)} won.`,
     games: 'games',
     netPoints: 'net points',
     bestStreak: 'best streak',
     bidAccuracy: 'Bid accuracy',
-    noContracts: 'Contracts: no contracts yet — name one and see how you do.',
+    noContracts: 'Contracts: no contracts yet. Name one and see how you do.',
     contract: (made, attempted, sa) =>
       `You make the contract ${String(made)} of ${String(attempted)} times you name it${
         sa === null ? '' : ` · ${fmtPercent('en', sa)} at sans atout`
@@ -114,7 +114,7 @@ const T: Record<
     mastery: 'Suit mastery',
     masteryLane: (made, attempted) =>
       attempted === 0 ? 'never called' : `${String(made)} of ${String(attempted)} stood`,
-    masteryEmpty: "You haven't taken a contract yet — the lanes fill as you bid.",
+    masteryEmpty: "You haven't taken a contract yet: the lanes fill as you bid.",
     masteryEven: 'You spread your contracts around evenly.',
     masteryNarrow: (lane) => `You lean hard on ${lane}.`,
     masteryUntouched: (lanes) => `Never called: ${lanes}.`,
@@ -123,7 +123,7 @@ const T: Record<
     partnerRelation: (wins, games) => `${String(wins)} wins in ${String(games)} games`,
     nemesisRelation: (losses, games) => `beats you ${String(losses)} of ${String(games)}`,
     partnerEmpty: 'Play a few games with the same teammate to find out.',
-    nemesisEmpty: 'No one has your number yet — keep it that way.',
+    nemesisEmpty: 'No one has your number yet. Keep it that way.',
     gamesHeader: 'Your games',
     viewRecent: 'Recent',
     viewAll: 'All',
@@ -146,21 +146,21 @@ const T: Record<
     dealing: 'On brasse…',
     error:
       'Ton record a besoin du serveur en ligne. Joue une partie en salon et il apparaîtra ici.',
-    offlineError: 'T’es hors ligne. Ton record a besoin du serveur en ligne — reconnecte-toi.',
+    offlineError: 'T’es hors ligne. Ton record a besoin du serveur en ligne. Reconnecte-toi.',
     noGames: 'Pas encore de parties',
     noGamesBody:
-      'Joue ta première main et le carnet commence à se remplir — taux de victoires, séquence, et le monde avec qui tu joues.',
+      'Joue ta première main et le carnet commence à se remplir : taux de victoires, séquence, et le monde avec qui tu joues.',
     practiceNote:
-      'Les parties de pratique contre les bots ne comptent pas — seules les parties en salon sont enregistrées.',
+      'Les parties de pratique contre les bots ne comptent pas. Seules les parties en salon sont enregistrées.',
     winRate: 'Taux de victoires · à vie',
     wonCount: (n) => `${String(n)} gagnée${n === 1 ? '' : 's'}`,
     lastGames: (n, wins) =>
-      `${String(n)} dernières parties — ${String(wins)} gagnée${wins === 1 ? '' : 's'}.`,
+      `${String(n)} dernières parties : ${String(wins)} gagnée${wins === 1 ? '' : 's'}.`,
     games: 'parties',
     netPoints: 'points nets',
     bestStreak: 'meilleure séquence',
     bidAccuracy: 'Précision des mises',
-    noContracts: 'Contrats : pas encore de contrat — prends-en un et vois ce que ça donne.',
+    noContracts: 'Contrats : pas encore de contrat. Prends-en un et vois ce que ça donne.',
     contract: (made, attempted, sa) =>
       `Tu fais le contrat ${String(made)} fois sur ${String(attempted)}${
         sa === null ? '' : ` · ${fmtPercent('fr', sa)} à sans atout`
@@ -171,7 +171,7 @@ const T: Record<
     // act would read as two different acts.
     masteryLane: (made, attempted) =>
       attempted === 0 ? 'jamais misé' : `${String(made)} réussis sur ${String(attempted)}`,
-    masteryEmpty: 'Tu n’as pas encore pris de contrat — ça se remplit quand tu mises.',
+    masteryEmpty: 'Tu n’as pas encore pris de contrat. Ça se remplit quand tu mises.',
     masteryEven: 'Tu répartis tes contrats également.',
     // "en rouge" / "en sans atout" — works for every lane without needing a
     // gendered article, unlike "sur le ___".
@@ -183,7 +183,7 @@ const T: Record<
       `${String(wins)} victoire${wins === 1 ? '' : 's'} en ${String(games)} partie${games === 1 ? '' : 's'}`,
     nemesisRelation: (losses, games) => `te bat ${String(losses)} fois sur ${String(games)}`,
     partnerEmpty: 'Joue quelques parties avec le même partenaire pour le découvrir.',
-    nemesisEmpty: "Personne n'a encore le dessus sur toi — garde ça de même.",
+    nemesisEmpty: "Personne n'a encore le dessus sur toi. Garde ça de même.",
     gamesHeader: 'Tes parties',
     viewRecent: 'Récentes',
     viewAll: 'Toutes',

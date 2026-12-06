@@ -38,33 +38,33 @@ const T: Record<
   en: {
     // The truth of the action: a soft hop — the seat is kept, resume from
     // "Your tables". Giving the seat up for good is `leaveTable` below.
-    leave: 'Back to home — your seat is kept',
+    leave: 'Back to home: your seat is kept',
     options: 'Options',
     skins: 'Skins',
     settings: 'Settings',
     // The accessible name must contain the visible `help` title (axe
     // label-content-name-mismatch, WCAG 2.5.3) — hence "Help — …", not just
     // "How to play".
-    howToPlay: 'Help — how to play',
+    howToPlay: 'Help: how to play',
     help: 'Help',
     hints: 'Hints',
     gameLog: 'Game log',
     log: 'Log',
-    leaveTable: 'Leave table for good — your seat is freed',
+    leaveTable: 'Leave table for good: your seat is freed',
     leaveTableTitle: 'Leave table',
     leaveConfirm: 'Sure? Seat frees up',
   },
   fr: {
-    leave: 'Retour à l’accueil — ton siège est gardé',
+    leave: 'Retour à l’accueil : ton siège est gardé',
     options: 'Options',
     skins: 'Habillages',
     settings: 'Réglages',
-    howToPlay: 'Aide — comment jouer',
+    howToPlay: 'Aide : comment jouer',
     help: 'Aide',
     hints: 'Conseils',
     gameLog: 'Journal de partie',
     log: 'Journal',
-    leaveTable: 'Quitter la table pour de bon — ton siège se libère',
+    leaveTable: 'Quitter la table pour de bon : ton siège se libère',
     leaveTableTitle: 'Quitter la table',
     leaveConfirm: 'Certain? Le siège se libère',
   },

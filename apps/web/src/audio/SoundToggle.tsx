@@ -6,13 +6,13 @@ import { playClick, setSoundEnabled, soundEnabled } from './clicks.js';
 
 const T: Record<Lang, { on: string; off: string; title: string }> = {
   en: {
-    on: 'Sound on — card sounds & haptics',
-    off: 'Sound off — card sounds & haptics',
+    on: 'Sound on: card sounds & haptics',
+    off: 'Sound off: card sounds & haptics',
     title: 'Sound',
   },
   fr: {
-    on: 'Sons activés — sons de cartes et vibrations',
-    off: 'Sons désactivés — sons de cartes et vibrations',
+    on: 'Sons activés : sons de cartes et vibrations',
+    off: 'Sons désactivés : sons de cartes et vibrations',
     title: 'Sons',
   },
 };

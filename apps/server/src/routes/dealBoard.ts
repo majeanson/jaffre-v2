@@ -185,7 +185,7 @@ export async function handleChallengeSubmit(
   // quota meant for the fold below.
   if (await overVerifyCap(db, userId)) {
     return Response.json(
-      { error: 'Too many runs submitted today — try again tomorrow' },
+      { error: 'Too many runs submitted today. Try again tomorrow' },
       {
         status: 429,
       },

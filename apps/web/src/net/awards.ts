@@ -74,5 +74,5 @@ function announceGrant(awardId: string): void {
   if (award === undefined) return;
   const lang = currentLang();
   const prefix = lang === 'fr' ? 'Récompense obtenue' : 'Award earned';
-  useGameStore.getState().setNotice(`${prefix} — ${award.name(lang)}`, 'award');
+  useGameStore.getState().setNotice(`${prefix}: ${award.name(lang)}`, 'award');
 }

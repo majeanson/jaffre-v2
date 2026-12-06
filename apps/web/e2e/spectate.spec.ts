@@ -69,7 +69,7 @@ test('a started public game is watchable from the lobby, and a spectator can tak
   // card offers "Drop in", not "Watch". (It read "Watch" before drop-in seats
   // shipped, which undersold a table you could actually join: the rest of this
   // test then takes a bot's seat, which was always the real affordance.)
-  // NOTE: its *accessible name* is the longer aria-label ("Game in progress —
+  // NOTE: its *accessible name* is the longer aria-label ("Game in progress:
   // take a bot's seat") — PublicLobby.tsx sets aria-label on the Cta, which
   // overrides the visible text for a11y tooling. Asserting the rendered text
   // (not the a11y name) is the honest, non-brittle check here.

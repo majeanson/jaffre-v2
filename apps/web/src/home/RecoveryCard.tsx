@@ -33,7 +33,7 @@ const T: Record<
   }
 > = {
   en: {
-    recoverError: "That code didn't match — check the words and try again.",
+    recoverError: "That code didn't match: check the words and try again.",
     minting: 'Minting your words…',
     wordsGetBack: 'These words get your name and games back on a new phone.',
     copied: 'Copied',
@@ -45,7 +45,7 @@ const T: Record<
     restore: 'Restore',
   },
   fr: {
-    recoverError: 'Ce code ne correspond pas — vérifie les mots et réessaie.',
+    recoverError: 'Ce code ne correspond pas. Vérifie les mots et réessaie.',
     minting: 'Création de tes mots…',
     wordsGetBack: 'Ces mots ramènent ton nom et tes parties sur un nouveau téléphone.',
     copied: 'Copié',

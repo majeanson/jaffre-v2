@@ -124,7 +124,7 @@ export async function onMusicAdd(
     room.send(ws, {
       t: 'error',
       code: 'MUSIC_RATE',
-      message: 'Easy — a few songs per moment.',
+      message: 'Easy: a few songs per moment.',
     });
     return;
   }
@@ -138,7 +138,7 @@ export async function onMusicAdd(
     room.send(ws, {
       t: 'error',
       code: 'MUSIC_QUEUE_FULL',
-      message: 'The queue is full — let it play down a bit.',
+      message: 'The queue is full. Let it play down a bit.',
     });
     return;
   }

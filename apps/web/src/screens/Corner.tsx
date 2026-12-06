@@ -83,7 +83,7 @@ const T: Record<
     paint: 'Your avatar',
     paintGo: 'Paint it',
     paintEdit: 'Repaint it',
-    paintHint: 'Pixel-art studio — your face at every table',
+    paintHint: 'Pixel-art studio: your face at every table',
   },
   fr: {
     title: 'Ton coin',
@@ -110,7 +110,7 @@ const T: Record<
     paint: 'Ton avatar',
     paintGo: 'Peins-le',
     paintEdit: 'Repeins-le',
-    paintHint: 'Studio pixel — ton visage à chaque table',
+    paintHint: 'Studio pixel : ton visage à chaque table',
   },
 };
 

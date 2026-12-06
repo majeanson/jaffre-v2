@@ -301,10 +301,7 @@ export async function handleEmailStart(request: Request, env: Env): Promise<Resp
       (byEmail?.n ?? 0) >= LOGIN_START_PER_EMAIL_HOUR ||
       (byIp?.n ?? 0) >= LOGIN_START_PER_IP_HOUR
     ) {
-      return Response.json(
-        { error: 'Too many codes requested — try again later' },
-        { status: 429 },
-      );
+      return Response.json({ error: 'Too many codes requested: try again later' }, { status: 429 });
     }
 
     const code = generateLoginCode();
@@ -335,11 +332,11 @@ export async function handleEmailStart(request: Request, env: Env): Promise<Resp
 
     const sent = await sendLoginCode(env.RESEND_API_KEY, email, code);
     if (!sent)
-      return Response.json({ error: 'Could not send the code — try again' }, { status: 502 });
+      return Response.json({ error: 'Could not send the code. Try again' }, { status: 502 });
     return Response.json({ sent: true });
   } catch (err) {
     console.error('[login] email start failed', err);
-    return Response.json({ error: 'Could not send the code — try again' }, { status: 500 });
+    return Response.json({ error: 'Could not send the code. Try again' }, { status: 500 });
   }
 }
 
@@ -376,13 +373,13 @@ export async function handleEmailVerify(request: Request, env: Env): Promise<Res
       .bind(rawEmail, now)
       .first<{ id: string; code_hash: string; attempts: number }>();
     if (row === null || row.attempts >= LOGIN_CODE_MAX_ATTEMPTS) {
-      return Response.json({ error: 'Code expired — request a new one' }, { status: 404 });
+      return Response.json({ error: 'Code expired: request a new one' }, { status: 404 });
     }
     if ((await hashLoginCode(rawEmail, code)) !== row.code_hash) {
       await env.DB.prepare('UPDATE login_codes SET attempts = attempts + 1 WHERE id = ?1')
         .bind(row.id)
         .run();
-      return Response.json({ error: 'Wrong code — check the digits' }, { status: 401 });
+      return Response.json({ error: 'Wrong code: check the digits' }, { status: 401 });
     }
     await env.DB.prepare('UPDATE login_codes SET used_at = ?1 WHERE id = ?2')
       .bind(now, row.id)
@@ -425,7 +422,7 @@ export async function handleEmailVerify(request: Request, env: Env): Promise<Res
     return loginResponse(env, userId, name);
   } catch (err) {
     console.error('[login] email verify failed', err);
-    return Response.json({ error: 'Sign-in failed — try again' }, { status: 500 });
+    return Response.json({ error: 'Sign-in failed: try again' }, { status: 500 });
   }
 }
 

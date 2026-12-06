@@ -48,20 +48,20 @@ function joinCopy(status: JoinStatus | null): { title: string; description: stri
     return {
       title,
       description:
-        'Pull up a chair — 4 players, no account needed · Tire-toi une bûche — 4 joueurs, pas besoin de compte',
+        'Pull up a chair: 4 players, no account needed · Tire-toi une bûche : 4 joueurs, pas besoin de compte',
     };
   }
   if (status.started) {
     return {
       title,
-      description: 'Game in progress — come watch · Partie en cours — viens regarder',
+      description: 'Game in progress: come watch · Partie en cours : viens regarder',
     };
   }
   // fr pluralizes from 2 up: « 0 siège », « 1 siège », « 2 sièges ».
   const sieges = status.players < 2 ? 'siège' : 'sièges';
   return {
     title,
-    description: `${status.players} of 4 seats taken — pull up a chair · ${status.players} ${sieges} sur 4 — tire-toi une bûche`,
+    description: `${status.players} of 4 seats taken, pull up a chair · ${status.players} ${sieges} sur 4, tire-toi une bûche`,
   };
 }
 

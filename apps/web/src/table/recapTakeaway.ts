@@ -28,23 +28,23 @@ const T: Record<
 > = {
   en: {
     missed: (missed, taken) =>
-      `You missed ${String(missed)} of your ${String(taken)} contracts — try bidding a point lower for the points you can actually take.`,
+      `You missed ${String(missed)} of your ${String(taken)} contracts. Try bidding a point lower for the points you can actually take.`,
     perfect: (taken) =>
-      `You made every contract you took (${String(taken)}) — you can afford to bid a point higher.`,
+      `You made every contract you took (${String(taken)}). You can afford to bid a point higher.`,
     defended:
       'You never held the contract this game. Defending pays: you keep every point you capture, so hunt the Red 0.',
     partner:
-      'Your partner took most of your team’s tricks — lead your longest suit early to take more of them yourself.',
+      'Your partner took most of your team’s tricks. Lead your longest suit early to take more of them yourself.',
   },
   fr: {
     missed: (missed, taken) =>
-      `Tu as raté ${String(missed)} de tes ${String(taken)} contrats — mise un point plus bas, sur les points que tu peux vraiment prendre.`,
+      `Tu as raté ${String(missed)} de tes ${String(taken)} contrats. Mise un point plus bas, sur les points que tu peux vraiment prendre.`,
     perfect: (taken) =>
-      `Tu as réussi tous tes contrats (${String(taken)}) — tu peux te permettre de miser un point plus haut.`,
+      `Tu as réussi tous tes contrats (${String(taken)}). Tu peux te permettre de miser un point plus haut.`,
     defended:
       'Tu n’as jamais eu le contrat cette partie. Défendre paie : tu gardes chaque point que tu prends, alors chasse le 0 rouge.',
     partner:
-      'Ton partenaire a pris la plupart des levées de ton équipe — entame ta plus longue couleur pour en prendre plus toi-même.',
+      'Ton partenaire a pris la plupart des levées de ton équipe. Entame ta plus longue couleur pour en prendre plus toi-même.',
   },
 };
 

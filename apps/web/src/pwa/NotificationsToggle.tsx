@@ -10,13 +10,13 @@ const T: Record<Lang, { on: string; off: string; denied: string; failed: string 
     on: 'Turn alerts · on',
     off: 'Turn alerts · off',
     denied: 'Notifications are blocked for this site',
-    failed: "Couldn't turn alerts on — try again.",
+    failed: "Couldn't turn alerts on: try again.",
   },
   fr: {
     on: 'Alertes de tour · activées',
     off: 'Alertes de tour · désactivées',
     denied: 'Les notifications sont bloquées pour ce site',
-    failed: 'Impossible d’activer les alertes — réessaie.',
+    failed: 'Impossible d’activer les alertes : réessaie.',
   },
 };
 

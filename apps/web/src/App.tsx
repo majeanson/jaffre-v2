@@ -427,8 +427,8 @@ function BadLinkNotice() {
     <Toast
       message={
         lang === 'fr'
-          ? 'Ce lien ne mène nulle part — retour à l’accueil.'
-          : "That link doesn't go anywhere — took you home."
+          ? 'Ce lien ne mène nulle part. Retour à l’accueil.'
+          : "That link doesn't go anywhere. Back to home."
       }
       durationMs={4000}
       onDone={() => setShown(false)}

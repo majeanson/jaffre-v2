@@ -81,7 +81,7 @@ const T: Record<
     title: 'Collection',
     home: 'Home',
     preview: 'How it looks',
-    previewHint: 'Your whole table — deck, felt, and the way tricks leave it.',
+    previewHint: 'Your whole table: deck, felt, and the way tricks leave it.',
     cardSkins: 'Card skins',
     bonhommes: 'Bonhommes',
     themes: 'Themes',
@@ -89,7 +89,7 @@ const T: Record<
     sweeps: 'Trick sweeps',
     showAll: 'Show all (dev)',
     blurb:
-      'Level up on the Journey for the track skins and themes; the rest are challenge unlocks. Equip any you own — it follows your account.',
+      'Level up on the Journey for the track skins and themes; the rest are challenge unlocks. Equip any you own. It follows your account.',
     paintFirst: 'Paint your card first',
     equipped: (name) => `Equipped ${name}`,
     foilBadge: 'Foil',
@@ -99,7 +99,7 @@ const T: Record<
     home: 'Accueil',
     preview: 'Aperçu',
     previewHint:
-      'Ta table au complet — tes cartes, ton tapis, et la façon dont les levées partent.',
+      'Ta table au complet : tes cartes, ton tapis, et la façon dont les levées partent.',
     cardSkins: 'Habillages de cartes',
     bonhommes: 'Bonhommes',
     themes: 'Thèmes',
@@ -107,7 +107,7 @@ const T: Record<
     sweeps: 'Ramassage des levées',
     showAll: 'Tout afficher (dev)',
     blurb:
-      'Les habillages et thèmes du Parcours arrivent avec les niveaux ; les autres sont des défis. Équipe ceux que tu possèdes — ils suivent ton compte.',
+      'Les habillages et thèmes du Parcours arrivent avec les niveaux ; les autres sont des défis. Équipe ceux que tu possèdes. Ils suivent ton compte.',
     paintFirst: 'Peins ta carte d’abord',
     equipped: (name) => `Équipé : ${name}`,
     foilBadge: 'Foil',

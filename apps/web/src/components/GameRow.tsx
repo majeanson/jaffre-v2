@@ -136,7 +136,7 @@ export function GameRow({ game }: { readonly game: HistoryGame }) {
       </span>
       <span className="font-arcade-display text-lg tabular-nums text-(--color-ap-text)">
         {mine}
-        <span className="mx-1 text-(--color-ap-muted)">—</span>
+        <span className="mx-1 text-(--color-ap-muted)">–</span>
         {theirs}
       </span>
       <span aria-hidden className="text-(--color-ap-muted)">

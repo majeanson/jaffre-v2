@@ -23,7 +23,7 @@ const T: Record<
     save: 'Save',
     later: 'Maybe later',
     know: 'Know the game?',
-    isNew: 'I’m new — guide me',
+    isNew: 'I’m new: guide me',
     played: 'I’ve played before',
   },
   fr: {
@@ -34,7 +34,7 @@ const T: Record<
     later: 'Plus tard',
     know: 'Tu connais le jeu?',
     // « Je débute » on purpose — dodges the gendered nouveau/nouvelle.
-    isNew: 'Je débute — guide-moi',
+    isNew: 'Je débute : guide-moi',
     played: 'J’ai déjà joué',
   },
 };

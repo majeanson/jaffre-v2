@@ -12,7 +12,8 @@ Hard rules:
 - Violet backgrounds pair with `text-(--color-ap-ink)`, never white
   (`apps/web/test/violetInk.test.ts` enforces it).
 - Copy lives in colocated `T` tables (en / fr-QC tutoiement); check
-  e2e-pinned strings before rewording.
+  e2e-pinned strings before rewording. No em dashes; `npm run lint:copy`
+  checks the wording (`VOICE.md`).
 - Comments encode invariants — move them WITH their code, never drop them.
 - All animation timing goes through `paced()`; reduced motion = instant.
 - No PR gate: land on `main`, CI's e2e + deploy-verify gate the prod deploy.

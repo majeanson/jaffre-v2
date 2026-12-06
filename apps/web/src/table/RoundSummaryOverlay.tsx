@@ -51,9 +51,9 @@ const T: Record<
     made: 'made',
     missed: 'missed',
     explainMade: (name, bid, pts, team, delta) =>
-      `${name} took ${pts} trick points on a bid of ${bid} — ${team} scores +${delta}.`,
+      `${name} took ${pts} trick points on a bid of ${bid}, ${team} scores +${delta}.`,
     explainMissed: (name, bid, pts, team, delta) =>
-      `${name} needed ${bid} but took ${pts} trick points — ${team} loses ${Math.abs(delta)}.`,
+      `${name} needed ${bid} but took ${pts} trick points, ${team} loses ${Math.abs(delta)}.`,
     explainOther: (team, delta) => ` ${team} takes ${delta >= 0 ? `+${delta}` : delta}.`,
     sansAtoutNote: ' No trump: stake ×2.',
     you: 'you',
@@ -70,9 +70,9 @@ const T: Record<
     made: 'réussit',
     missed: 'rate',
     explainMade: (name, bid, pts, team, delta) =>
-      `${name} a pris ${pts} points de levées sur une mise de ${bid} — ${team} marque +${delta}.`,
+      `${name} a pris ${pts} points de levées sur une mise de ${bid}, ${team} marque +${delta}.`,
     explainMissed: (name, bid, pts, team, delta) =>
-      `${name} visait ${bid} mais n'a pris que ${pts} points de levées — ${team} perd ${Math.abs(delta)}.`,
+      `${name} visait ${bid} mais n'a pris que ${pts} points de levées, ${team} perd ${Math.abs(delta)}.`,
     explainOther: (team, delta) => ` ${team} prend ${delta >= 0 ? `+${delta}` : delta}.`,
     sansAtoutNote: ' Sans atout : mise ×2.',
     you: 'toi',
@@ -121,7 +121,7 @@ function TrumpMark({ trump, sansAtout }: { trump: Suit | null; sansAtout: boolea
         title={tr.noTrump}
         className="rounded-(--radius-ap-inner) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) px-1.5 font-arcade-display text-[0.8em] tracking-wide text-(--color-ap-gold-deep)"
       >
-        SA<span className="sr-only"> — {tr.noTrump}</span>
+        SA<span className="sr-only">, {tr.noTrump}</span>
       </span>
     );
   }

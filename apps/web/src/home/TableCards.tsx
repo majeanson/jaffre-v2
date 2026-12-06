@@ -184,7 +184,7 @@ export function TableCard({
           {t.tonight} {/* The tally never splits mid-score (an orphaned "0" wrapped alone). */}
           <span className="whitespace-nowrap">
             <span style={{ color: 'var(--color-team-a)' }}>{t.sun(seriesWins[0])}</span>
-            {' — '}
+            {' – '}
             <span style={{ color: 'var(--color-team-b)' }}>{t.moon(seriesWins[1])}</span>
           </span>
         </span>

@@ -55,6 +55,9 @@ previous: 2026-07-30, the completions pass).
   (`npm run e2e:scenes`, 127 tests — fast, and the first thing to run; scene
   count not re-counted) · 200 web unit · 267 server · engine property tests
   (100% cov, not re-run). Counts as of 2026-11-27.
+- `npm run lint:copy` (Vale, see `VOICE.md`): every reader string in the
+  `T` tables, the help tree, the coach and the server messages; no em dash,
+  no AI tells, OQLF terms in French. In CI since 2026-12-06.
 - `apps/web/test/violetInk.test.ts` enforces the visual law: **violet pairs
   with ink, never white** (it caught a 4th live instance on its first run).
 - Shots sweep, re-run against the head-to-head/regulars/lazy-felt work

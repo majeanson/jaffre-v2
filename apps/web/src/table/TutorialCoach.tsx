@@ -45,13 +45,13 @@ const INTRO: Record<Lang, { title: string; body: string; start: string; skip: st
 const ONLINE_INTRO: Record<Lang, { title: string; body: string; start: string; skip: string }> = {
   en: {
     title: 'First time at a table?',
-    body: 'Bids are points, not tricks — 10 in play each round. Trump is whatever suit the declarer leads first.',
+    body: 'Bids are points, not tricks. 10 in play each round. Trump is whatever suit the declarer leads first.',
     start: 'Got it',
     skip: 'I know the rules',
   },
   fr: {
     title: 'Première fois à une table?',
-    body: 'Les mises sont des points, pas des levées — 10 en jeu par ronde. L’atout, c’est la couleur que le preneur joue en premier.',
+    body: 'Les mises sont des points, pas des levées. 10 en jeu par ronde. L’atout, c’est la couleur que le preneur joue en premier.',
     start: 'Compris',
     skip: 'Je connais les règles',
   },

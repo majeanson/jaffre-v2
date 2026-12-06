@@ -30,13 +30,13 @@ const T: Record<
     level: (n) => `Level ${String(n)}`,
     gained: (n) => `+${String(n)} XP`,
     levelUp: 'Level up!',
-    levelUpReward: (label) => `Level up! — ${label}`,
+    levelUpReward: (label) => `Level up! ${label}`,
   },
   fr: {
     level: (n) => `Niveau ${String(n)}`,
     gained: (n) => `+${String(n)} XP`,
     levelUp: 'Niveau supérieur!',
-    levelUpReward: (label) => `Niveau supérieur! — ${label}`,
+    levelUpReward: (label) => `Niveau supérieur! ${label}`,
   },
 };
 

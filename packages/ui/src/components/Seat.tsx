@@ -34,7 +34,7 @@ const T: Record<
     dealer: 'Dealer',
     dealerInitial: 'D',
     dealerRest: 'ealer',
-    turnSr: '— their turn to play',
+    turnSr: ', their turn to play',
   },
   fr: {
     connected: 'Connecté',
@@ -45,7 +45,7 @@ const T: Record<
     dealer: 'Brasseur',
     dealerInitial: 'B',
     dealerRest: 'rasseur',
-    turnSr: '— à son tour de jouer',
+    turnSr: ', à son tour de jouer',
   },
 };
 

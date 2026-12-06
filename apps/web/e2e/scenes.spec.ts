@@ -22,7 +22,7 @@ for (const scene of SCENE_METAS) {
 
 test('tapping your card in the hero fan opens the Paint Studio', async ({ page }) => {
   await page.goto('/#scenes/home');
-  await page.getByRole('button', { name: 'Your card — tap to paint it' }).click();
+  await page.getByRole('button', { name: 'Your card: tap to paint it' }).click();
   // The card tap now routes to #paint — the pixel-grid editor is the studio's probe.
   await expect(page.locator('[data-testid="pixel-grid"]')).toBeVisible();
 });

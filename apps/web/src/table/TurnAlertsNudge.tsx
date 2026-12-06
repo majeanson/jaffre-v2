@@ -31,12 +31,12 @@ function latch(): void {
 
 const T: Record<Lang, { body: string; enable: string; dismiss: string }> = {
   en: {
-    body: 'Get a ping when it’s your turn — even with this tab closed.',
+    body: 'Get a ping when it’s your turn, even with this tab closed.',
     enable: 'Turn alerts on',
     dismiss: 'Dismiss',
   },
   fr: {
-    body: 'Reçois un signe quand c’est ton tour — même l’onglet fermé.',
+    body: 'Reçois un signe quand c’est ton tour, même l’onglet fermé.',
     enable: 'Activer les alertes',
     dismiss: 'Fermer',
   },

@@ -2,8 +2,8 @@ import { PlayingCard, useLang, type CardData, type Lang } from '@jaffre/ui';
 import { useRef, useState, type CSSProperties } from 'react';
 
 const T: Record<Lang, { paintYours: string }> = {
-  en: { paintYours: 'Your card — tap to paint it' },
-  fr: { paintYours: 'Ta carte — touche pour la peindre' },
+  en: { paintYours: 'Your card: tap to paint it' },
+  fr: { paintYours: 'Ta carte : touche pour la peindre' },
 };
 
 type FanSlot = { readonly card?: CardData; readonly you?: boolean };

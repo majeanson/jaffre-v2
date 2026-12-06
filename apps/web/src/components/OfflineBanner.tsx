@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useLang, type Lang } from '@jaffre/ui';
 
 const T: Record<Lang, { message: string; dismiss: string }> = {
-  en: { message: "You're offline — practice still works.", dismiss: 'Dismiss' },
-  fr: { message: 'T’es hors ligne — la pratique fonctionne encore.', dismiss: 'Fermer' },
+  en: { message: "You're offline: practice still works.", dismiss: 'Dismiss' },
+  fr: { message: 'T’es hors ligne : la pratique fonctionne encore.', dismiss: 'Fermer' },
 };
 
 /**

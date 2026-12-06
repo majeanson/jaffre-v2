@@ -55,7 +55,7 @@ const T: Record<
     speed: (x) => `${String(x)}×`,
     speedAria: (x) => `Playback speed: ${String(x)}×`,
     coach: 'Coach',
-    coachAria: 'Coach — suggest a move on the replayed seat’s turns',
+    coachAria: 'Coach: suggest a move on the replayed seat’s turns',
   },
   fr: {
     fallbackPlayer: (n) => `Joueur ${String(n)}`,
@@ -76,7 +76,7 @@ const T: Record<
     speed: (x) => `${String(x)}×`,
     speedAria: (x) => `Vitesse de lecture : ${String(x)}×`,
     coach: 'Coach',
-    coachAria: 'Coach — suggère un coup aux tours du siège rejoué',
+    coachAria: 'Coach : suggère un coup aux tours du siège rejoué',
   },
 };
 

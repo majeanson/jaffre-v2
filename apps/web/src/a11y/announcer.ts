@@ -80,7 +80,7 @@ export function announce(event: GameEvent, names: readonly string[], lang: Lang 
     }
     case 'game_over':
       return lang === 'fr'
-        ? `Partie terminée — ${teamLabelWithArticle(event.winner, 'fr')} gagne!`
-        : `Game over — ${TEAM_LABELS.en[event.winner]} wins!`;
+        ? `Partie terminée : ${teamLabelWithArticle(event.winner, 'fr')} gagne!`
+        : `Game over: ${TEAM_LABELS.en[event.winner]} wins!`;
   }
 }

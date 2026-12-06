@@ -244,7 +244,7 @@ function LearningChecklist({
 
   return (
     <section
-      aria-label={`${t.learning} — ${done}/${total}`}
+      aria-label={`${t.learning}: ${done}/${total}`}
       className="rounded-(--radius-ap-card) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) p-4 shadow-(--shadow-ap-sm)"
     >
       <div className="flex items-baseline justify-between gap-3">
