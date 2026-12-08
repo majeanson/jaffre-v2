@@ -11,9 +11,8 @@
  *
  * WHY TWO DELIVERY PATHS. Cloudflare's asset router serves a request that
  * matches a real file — `/` → index.html, `/assets/*`, and (with
- * not_found_handling = single-page-application + the 2025-04-01
- * assets_navigation_prefers_asset_serving default our compat date opts into)
- * the SPA fallback for navigations — WITHOUT invoking the Worker at all. So
+ * not_found_handling = 404-page) the static 404.html for an unmatched
+ * path — WITHOUT invoking the Worker at all. So
  * `withSecurityHeaders` never runs for the actual front door, and a code-only
  * fix would leave `/` bare while every `/api/*` miss had the headers. The
  * `_headers` file is the layer that reaches those asset-served responses, and
@@ -95,7 +94,7 @@ export const ENFORCED: ReadonlyArray<readonly [name: string, value: string]> = [
 
 /**
  * The text of dist/_headers. vite.config.ts writes this so the asset-served
- * front door (`/`, `/assets/*`, SPA fallback) carries the SAME policy the
+ * front door (`/`, `/assets/*`, the 404 page) carries the SAME policy the
  * Worker wrapper applies to everything else. The file is parsed by Cloudflare
  * and never itself served as an asset.
  */

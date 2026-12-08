@@ -133,8 +133,11 @@ export default defineConfig({
         // offline "Play vs Bots". The og-cards share images stay runtime-cached.
         globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
         // social/og.png exists for link scrapers only — a client precaching
-        // a 1200×630 card it will never render is pure waste.
-        globIgnores: ['**/social/**'],
+        // a 1200×630 card it will never render is pure waste. 404.html is the
+        // asset router's answer for junk paths; offline, navigateFallback
+        // already serves index.html for every navigation, so the SW never
+        // needs it.
+        globIgnores: ['**/social/**', '404.html'],
         // Push + notification-click handlers live outside the generated SW.
         importScripts: ['push-sw.js'],
         // Deep links (#room/... is a fragment so any path is really '/'), but

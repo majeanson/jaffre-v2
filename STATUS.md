@@ -46,6 +46,9 @@ previous: 2026-07-30, the completions pass).
   wake-lock, badge, Web Push), room music queue, voluntary auto-play (server
   plays at 'hard'), i18n fr-QC (tutoiement; locked terms levée/mise/brasseur/
   ronde/siège; EN strings pinned by e2e), replay viewer, scene catalog.
+  Unknown paths answer a real 404 (static bilingual `public/404.html` via
+  `not_found_handling = "404-page"`); a malformed `/join/…` still gets the
+  shell so the in-app bad-link notice shows.
 
 ## The gates (all green at checkpoint)
 
@@ -100,7 +103,7 @@ previous: 2026-07-30, the completions pass).
   shell, the `env.ASSETS.fetch` fallthrough — never the 101 upgrade);
   `apps/web/vite.config.ts` writes `headersFileSource()` into `dist/_headers`
   for what the asset router serves WITHOUT the Worker (`/`, `/assets/*`, the
-  SPA fallback). Neither path alone covers the front door.
+  404 page). Neither path alone covers the front door.
 - **The CSP admits exactly two third-party surfaces.** YouTube for the music
   dock (`script-src` www.youtube.com + s.ytimg.com, `frame-src`
   www.youtube.com, `img-src` i.ytimg.com for queue thumbnails — `4323b2c`,

@@ -230,6 +230,51 @@ describe('/join/<code>', () => {
     expect(await post.text()).toBe(BASELINE_HTML);
   });
 
+  it('asks ASSETS for the shell at / on a malformed link, not the 404 page', async () => {
+    // wrangler.toml's 404-page handling would answer /join/!!bad with the
+    // static 404; the shell is what lets joinPath.ts show the bad-link notice.
+    const asked: string[] = [];
+    const recording = {
+      fetch: async (req: Request) => {
+        asked.push(new URL(req.url).pathname);
+        return new Response(BASELINE_HTML, {
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        });
+      },
+    } as unknown as Fetcher;
+    for (const path of ['/join/!!bad', '/join/a/b', '/join/']) {
+      const res = await fetchAs(
+        new Request(`https://example.com${path}`),
+        testEnv({ ASSETS: recording }),
+      );
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe(BASELINE_HTML);
+    }
+    expect(asked).toEqual(['/', '/', '/']);
+  });
+
+  it("passes ASSETS' 404 through for any other miss", async () => {
+    const asked: string[] = [];
+    const notFound = {
+      fetch: async (req: Request) => {
+        asked.push(new URL(req.url).pathname);
+        return new Response('<p>not found</p>', {
+          status: 404,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        });
+      },
+    } as unknown as Fetcher;
+    for (const path of ['/wishlist', '/vendor/x', '/joinx', '/api-nope']) {
+      const res = await fetchAs(
+        new Request(`https://example.com${path}`),
+        testEnv({ ASSETS: notFound }),
+      );
+      expect(res.status).toBe(404);
+      expect(res.headers.get('Content-Security-Policy')).not.toBeNull();
+    }
+    expect(asked).toEqual(['/wishlist', '/vendor/x', '/joinx', '/api-nope']);
+  });
+
   it('answers HEAD with headers only and no DO wake', async () => {
     const broken = {
       idFromName: () => {

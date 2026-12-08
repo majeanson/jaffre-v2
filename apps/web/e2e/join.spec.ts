@@ -30,6 +30,20 @@ test('robots.txt is served as text, not the SPA fallback', async ({ request }) =
   expect(body).toContain('Disallow: /api/');
 });
 
+test('an unknown path is a real 404, not the SPA shell', async ({ request }) => {
+  const res = await request.get('/wishlist');
+  expect(res.status()).toBe(404);
+  expect(res.headers()['content-type']).toContain('text/html');
+  const body = await res.text();
+  expect(body).toContain('<a href="/">');
+  expect(body).not.toContain('id="root"');
+  // The front door and a malformed share link still get the app.
+  expect((await request.get('/')).status()).toBe(200);
+  const bad = await request.get('/join/!!bad');
+  expect(bad.status()).toBe(200);
+  expect(await bad.text()).toContain('id="root"');
+});
+
 test('a mixed-case /join link lands seated-picker-ready in the room', async ({ page }) => {
   const tail = Math.random().toString(36).slice(2, 8);
   await page.goto(`/join/E2E-Mixed-${tail}`);

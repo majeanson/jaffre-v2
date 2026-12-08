@@ -54,9 +54,10 @@ export type { Env };
 const REPLAY_RE = /^\/api\/replay\/([A-Za-z0-9-]{1,64})$/;
 /** Mixed case accepted then lowercased: a hand-retyped share link must not
  * fall through to the SPA shell with generic tags (codes are minted
- * lowercase). Anything NOT matching this shape falls through to assets —
- * the SPA fallback plus the client-side net in apps/web/src/joinPath.ts
- * turn it into the in-app bad-link notice. */
+ * lowercase). Any other /join/ path is answered with the SPA shell (the
+ * explicit '/' fetch at the end of the router, since wrangler.toml no longer
+ * has an SPA fallback) and the client-side net in apps/web/src/joinPath.ts
+ * turns it into the in-app bad-link notice. */
 const JOIN_RE = /^\/join\/([a-zA-Z0-9-]{1,32})$/;
 const ROOM_STATUS_RE = /^\/api\/room\/([A-Za-z0-9-]{1,32})\/status$/;
 const ROOM_LEAVE_RE = /^\/api\/room\/([A-Za-z0-9-]{1,32})\/leave$/;
@@ -155,8 +156,17 @@ export default {
       );
     }
 
-    // The asset-binding fallback (SPA shell / static file for a Worker-reached
-    // miss). `_headers` applies when the router serves an asset WITHOUT the
+    // A /join/ path that is not a valid code (/join/!!bad, /join/a/b) still
+    // gets the SPA shell, not the 404 page: the client net (apps/web/src/
+    // joinPath.ts) turns it into the in-app bad-link notice, which tells a
+    // friend their share link is broken. wrangler.toml's 404-page handling
+    // would otherwise answer it with the bare static 404.
+    if (pathname.startsWith('/join/')) {
+      return withSecurityHeaders(await env.ASSETS.fetch(new Request(new URL('/', url), request)));
+    }
+
+    // The asset-binding fallback (static file, or the 404 page with its 404
+    // status, for a Worker-reached miss). `_headers` applies when the router serves an asset WITHOUT the
     // Worker; a response fetched through the binding here is Worker-generated,
     // so the file does not cover it — the wrapper does.
     return withSecurityHeaders(await env.ASSETS.fetch(request));

@@ -1,0 +1,30 @@
+<!doctype html>
+<!--
+  Served by the asset router with a 404 status for any path that is not a
+  real file (wrangler.toml not_found_handling = "404-page"). The app is
+  hash-routed, so such a path is never a screen. Keep it static: no scripts
+  and no external resources, so the front door CSP (script-src 'self') holds
+  and the page renders even when the bundle does not. Inline styles are
+  allowed by style-src 'unsafe-inline'.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Jaffre: page not found</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 32rem;
+        margin: 4rem auto;
+        padding: 0 1rem;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <p>This page does not exist. <a href="/">Back to the game</a></p>
+    <p lang="fr-CA">Cette page n'existe pas. <a href="/">Retour au jeu</a></p>
+  </body>
+</html>

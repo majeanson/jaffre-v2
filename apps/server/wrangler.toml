@@ -25,14 +25,23 @@ head_sampling_rate = 1
 [assets]
 binding = "ASSETS"
 directory = "../web/dist"
-not_found_handling = "single-page-application"
-# Without this, the SPA fallback serves index.html (200) for any unmatched path
-# that looks like an HTML navigation — which swallows browser-navigated API GETs
-# like /api/auth/google (the Google-link start URL) and /api/auth/google/callback,
-# so OAuth silently bounced back to the homepage. Force the Worker to run first
-# for API + WebSocket routes; everything else still hits static assets first.
-# /join/* is the share link (routes/join.ts): without worker-first the SPA
-# fallback serves the plain shell and a scraper sees generic tags.
+# The app is hash-routed: every screen is a fragment (#corner, #room/<code>…)
+# and the auth redirects land on /#login=…, so the only real paths are `/`,
+# the built files, /api/*, /ws/* and /join/<code>. Any other path is junk
+# (scanners probing /wp-admin, /register, /vendor/…), and the old
+# single-page-application fallback answered it with the shell and a 200 —
+# soft-404s that crawlers index and probes read as "something lives here".
+# "404-page" serves dist/404.html (apps/web/public/404.html) with a real 404.
+# The one path-based entry that still needs the shell on a miss, a malformed
+# /join/… link, is handled in src/index.ts.
+not_found_handling = "404-page"
+# Run the Worker first for API + WebSocket routes: an asset-first fallback
+# for an unmatched navigation swallowed browser-navigated API GETs like
+# /api/auth/google (the Google-link start URL) and /api/auth/google/callback,
+# so OAuth silently bounced back to the homepage. Everything else still hits
+# static assets first. /join/* is the share link (routes/join.ts): without
+# worker-first the router never lets the Worker write the live tags, and a
+# scraper sees generic ones.
 run_worker_first = ["/api/*", "/ws/*", "/join/*"]
 
 [durable_objects]
