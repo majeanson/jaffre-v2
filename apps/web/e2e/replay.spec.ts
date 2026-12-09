@@ -76,7 +76,7 @@ test('the Coach toggle is reachable straight from the replay control bar', async
   await page.goto('/#scenes/replay');
   // Reachable without opening the felt's Options drawer first — that's the
   // whole point of E4 (the Coach used to work here but was two taps deep).
-  const coachBtn = page.getByRole('button', { name: /Coach —/ });
+  const coachBtn = page.getByRole('button', { name: /Coach:/ });
   await expect(coachBtn).toBeVisible();
   const before = await coachBtn.getAttribute('aria-pressed');
   await coachBtn.click();

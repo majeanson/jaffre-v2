@@ -12,6 +12,7 @@
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
     "lint": "eslint .",
+    "lint:copy": "node scripts/copy-lint.mjs",
     "e2e": "playwright test -c apps/web/playwright.config.ts",
     "e2e:scenes": "playwright test -c apps/web/playwright.config.ts scenes.spec.ts",
     "shots": "playwright test -c apps/web/playwright.shots.config.ts",

@@ -58,11 +58,11 @@ const T: Record<
     // The Coach mention is the DURABLE pointer to the coached game: Home's
     // practice nudge is one-shot, and once it retires this hint is the only
     // place that says practice comes with guidance.
-    botsHint: 'Solo practice — starts instantly, and the Coach can guide you.',
+    botsHint: 'Solo practice: starts instantly, and the Coach can guide you.',
     public: 'Public',
     publicHint: 'Play online with anyone.',
     private: 'Private',
-    privateHint: 'Invite-only — share the room code.',
+    privateHint: 'Invite-only: share the room code.',
     playVsBots: 'Play vs bots',
     botDifficulty: 'Bot difficulty',
     learn: 'Learn a hand',
@@ -84,11 +84,11 @@ const T: Record<
     resume: 'Reprendre',
     resumeHint: 'Les tables que t’as déjà en cours.',
     bots: 'Bots',
-    botsHint: 'Pratique solo — ça part tout de suite, et le Coach peut te guider.',
+    botsHint: 'Pratique solo : ça part tout de suite, et le Coach peut te guider.',
     public: 'Public',
     publicHint: 'Joue en ligne avec n’importe qui.',
     private: 'Privé',
-    privateHint: 'Sur invitation — partage le code du salon.',
+    privateHint: 'Sur invitation : partage le code du salon.',
     playVsBots: 'Jouer contre les bots',
     botDifficulty: 'Difficulté des bots',
     learn: 'Apprendre une main',

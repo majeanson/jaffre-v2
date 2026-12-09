@@ -32,24 +32,24 @@ export const MARKS: Record<MarkStep, Record<Lang, MarkCopy>> = {
   bidding: {
     en: {
       title: 'The auction',
-      body: 'One round of bidding — each seat speaks once, the dealer last. Bid 7 to 12 trick points or pass; if all four pass, the dealer is forced to 7.',
+      body: 'One round of bidding: each seat speaks once, the dealer last. Bid 7 to 12 trick points or pass; if all four pass, the dealer is forced to 7.',
       concept: 'mise',
     },
     fr: {
       title: 'Les mises',
-      body: 'Une seule ronde de mises — chaque siège parle une fois, le brasseur en dernier. Mise de 7 à 12 points de levées, ou passe; si les quatre passent, le brasseur est forcé à 7.',
+      body: 'Une seule ronde de mises : chaque siège parle une fois, le brasseur en dernier. Mise de 7 à 12 points de levées, ou passe; si les quatre passent, le brasseur est forcé à 7.',
       concept: 'mise',
     },
   },
   firstBet: {
     en: {
       title: 'First bid is in',
-      body: 'A bid promises that many trick points this round. The highest bid takes the contract — sans atout doubles the stake and outbids an equal plain bid.',
+      body: 'A bid promises that many trick points this round. The highest bid takes the contract. Sans atout doubles the stake and outbids an equal plain bid.',
       concept: 'mise',
     },
     fr: {
       title: 'Première mise',
-      body: 'Une mise promet ce nombre de points de levées pour la ronde. La plus haute mise prend le contrat — le sans atout double la mise et l’emporte sur une mise ordinaire égale.',
+      body: 'Une mise promet ce nombre de points de levées pour la ronde. La plus haute mise prend le contrat. Le sans atout double la mise et l’emporte sur une mise ordinaire égale.',
       concept: 'mise',
     },
   },
@@ -68,12 +68,12 @@ export const MARKS: Record<MarkStep, Record<Lang, MarkCopy>> = {
   redZero: {
     en: {
       title: 'The red 0 (+5)',
-      body: 'The biggest prize of the round. Whoever wins the trick it lands in scores 5 extra points — that trick is worth 6 in total.',
+      body: 'The biggest prize of the round. Whoever wins the trick it lands in scores 5 extra points. That trick is worth 6 in total.',
       concept: 'red0',
     },
     fr: {
       title: 'Le 0 rouge (+5)',
-      body: 'Le plus gros lot de la ronde. L’équipe qui gagne la levée où il tombe marque 5 points de plus — cette levée-là vaut 6 au total.',
+      body: 'Le plus gros lot de la ronde. L’équipe qui gagne la levée où il tombe marque 5 points de plus. Cette levée-là vaut 6 au total.',
       concept: 'red0',
     },
   },
@@ -92,12 +92,12 @@ export const MARKS: Record<MarkStep, Record<Lang, MarkCopy>> = {
   firstTrick: {
     en: {
       title: 'First trick (levée)',
-      body: 'One card from each seat; the highest trump takes it, or the highest card of the led suit if no trump was played. Each trick is 1 point — 8 tricks plus the two 0s (+5 and −3) make 10 a round.',
+      body: 'One card from each seat; the highest trump takes it, or the highest card of the led suit if no trump was played. Each trick is 1 point. 8 tricks plus the two 0s (+5 and −3) make 10 a round.',
       concept: 'levee',
     },
     fr: {
       title: 'Première levée',
-      body: 'Une carte de chaque siège; l’atout le plus haut la remporte, sinon la plus haute carte de la couleur demandée. Chaque levée vaut 1 point — 8 levées plus les deux 0 (+5 et −3) font 10 par ronde.',
+      body: 'Une carte de chaque siège; l’atout le plus haut la remporte, sinon la plus haute carte de la couleur demandée. Chaque levée vaut 1 point. 8 levées plus les deux 0 (+5 et −3) font 10 par ronde.',
       concept: 'levee',
     },
   },

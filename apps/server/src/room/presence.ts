@@ -675,11 +675,11 @@ export function notifyHostOfJoin(room: GameRoom, sitterUid: string, sitterName: 
   const { title, body } = full
     ? {
         title: 'Your table is full',
-        body: `${sitterName} joined — come start the game`,
+        body: `${sitterName} joined: come start the game`,
       }
     : {
         title: `${sitterName} joined your table`,
-        body: code === undefined ? `${humans}/4 seated` : `Room ${code} — ${humans}/4 seated`,
+        body: code === undefined ? `${humans}/4 seated` : `Room ${code}: ${humans}/4 seated`,
       };
   room.ctx.waitUntil(
     notifyUser(room.env, hostId, {

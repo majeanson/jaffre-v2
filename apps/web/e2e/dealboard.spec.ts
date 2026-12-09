@@ -177,7 +177,7 @@ test('the name card can place the help dial', async ({ browser }) => {
   await page.getByRole('button', { name: 'Play the hand' }).click();
   const card = page.getByTestId('name-prompt');
 
-  await card.getByRole('button', { name: 'I’m new — guide me' }).click();
+  await card.getByRole('button', { name: 'I’m new: guide me' }).click();
   expect(await page.evaluate(() => localStorage.getItem('jaffre:help'))).toBe('learning');
 
   // Changed their mind: the veteran chip wins, and the dial goes quiet.

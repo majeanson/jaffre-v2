@@ -10,20 +10,20 @@ import { currentLang } from '../lang.js';
  */
 const NOTICE_CODES: Record<string, Record<Lang, string>> = {
   SEAT_TAKEN: {
-    en: 'That seat was just taken — pick another.',
-    fr: 'Ce siège vient d’être pris — choisis-en un autre.',
+    en: 'That seat was just taken. Pick another.',
+    fr: 'Ce siège vient d’être pris. Choisis-en un autre.',
   },
   CHAT_RATE: {
-    en: 'Sending too fast — wait a moment.',
-    fr: 'Tu envoies trop vite — attends un instant.',
+    en: 'Sending too fast: wait a moment.',
+    fr: 'Tu envoies trop vite : attends un instant.',
   },
   MUSIC_RATE: {
-    en: 'Too many songs too fast — wait a moment.',
-    fr: 'Trop de chansons trop vite — attends un instant.',
+    en: 'Too many songs too fast, wait a moment.',
+    fr: 'Trop de chansons trop vite. Attends un instant.',
   },
   MUSIC_QUEUE_FULL: {
-    en: 'The queue is full — wait for a song to finish.',
-    fr: 'La file est pleine — attends la fin d’une chanson.',
+    en: 'The queue is full. Wait for a song to finish.',
+    fr: 'La file est pleine. Attends la fin d’une chanson.',
   },
   MUSIC_BAD_URL: {
     en: "That doesn't look like a YouTube link.",

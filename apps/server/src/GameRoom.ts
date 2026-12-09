@@ -473,7 +473,7 @@ export class GameRoom implements DurableObject {
       this.send(ws, {
         t: 'error',
         code: 'CHAT_RATE',
-        message: 'Easy — a few messages per moment.',
+        message: 'Easy: a few messages per moment.',
       });
       return;
     }

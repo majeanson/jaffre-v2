@@ -69,7 +69,7 @@ const T: Record<
     moveLeft: (name) => `Move ${name} left`,
     moveRight: (name) => `Move ${name} right`,
     reset: 'Reset order',
-    emptyShelf: 'Nothing on the shelf yet — win something and it lands here.',
+    emptyShelf: 'Nothing on the shelf yet. Win something and it lands here.',
     arrangeHint: 'Put your best piece where people look first.',
   },
   fr: {
@@ -85,7 +85,7 @@ const T: Record<
     moveLeft: (name) => `Déplacer ${name} vers la gauche`,
     moveRight: (name) => `Déplacer ${name} vers la droite`,
     reset: 'Ordre d’origine',
-    emptyShelf: 'Encore rien sur la tablette — gagne quelque chose et ça va atterrir ici.',
+    emptyShelf: 'Encore rien sur la tablette. Gagne quelque chose et ça va atterrir ici.',
     arrangeHint: 'Mets ta plus belle pièce là où le monde regarde en premier.',
   },
 };

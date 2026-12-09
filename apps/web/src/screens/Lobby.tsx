@@ -69,13 +69,13 @@ const T: Record<
     // that starts with them stays joinable, and arrivals take their seats.
     // The old line ("add bots or share the code") read as "give up on people".
     waitingHelper: (n) =>
-      `${String(n)} seat${n === 1 ? '' : 's'} left — start with bots, people can drop in`,
+      `${String(n)} seat${n === 1 ? '' : 's'} left: start with bots, people can drop in`,
     fillBots: 'Fill with bots',
     // "Home" — the one exit word across the app (MetaHeader, Visitor, here).
     back: '← Home',
     howToPlay: 'How to play',
     hailMary: 'Hail-Mary 12 sans atout',
-    hailMaryHint: 'Make 12 sans atout to win the whole game — miss and you lose it.',
+    hailMaryHint: 'Make 12 sans atout to win the whole game. Miss and you lose it.',
     turnTimer: 'Turn timer',
     turnTimerHint: '60 seconds per turn, then a bot plays it.',
     // Host-only (see the toggle's disabled state below) — the ONE rule here
@@ -101,15 +101,15 @@ const T: Record<
     connecting: 'Connexion…',
     start: 'Commencer la partie',
     waitingHelper: (n) =>
-      `${String(n)} siège${n === 1 ? '' : 's'} à remplir — pars avec des bots, le monde peut embarquer`,
+      `${String(n)} siège${n === 1 ? '' : 's'} à remplir : pars avec des bots, le monde peut embarquer`,
     fillBots: 'Remplis avec des bots',
     // "Accueil" (the meta screens' home label), not "Retour à l'accueil": the
     // long form wrapped the footer pair into a stack and pushed "Comment
     // jouer" below the 900px fold.
     back: '← Accueil',
     howToPlay: 'Comment jouer',
-    hailMary: 'Hail-Mary 12 sans atout — tout ou rien',
-    hailMaryHint: 'Réussis 12 sans atout et tu gagnes la partie — rate-la et tu la perds.',
+    hailMary: 'Hail-Mary 12 sans atout : tout ou rien',
+    hailMaryHint: 'Réussis 12 sans atout et tu gagnes la partie. Rate-la et tu la perds.',
     turnTimer: 'Minuterie de tour',
     turnTimerHint: '60 secondes par tour; après, un bot joue à ta place.',
     tableStyle: "Style de table : celui de l'hôte",

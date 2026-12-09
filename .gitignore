@@ -10,3 +10,6 @@ playwright-report/
 build/
 shots-output/
 .claude/worktrees/
+
+# copy lint scratch (scripts/copy-lint.mjs)
+.copylint

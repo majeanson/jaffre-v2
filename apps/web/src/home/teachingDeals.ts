@@ -25,8 +25,8 @@ export const TEACHING_DEALS: readonly TeachingDeal[] = [
     seed: 122,
     label: { en: 'Learn bidding', fr: 'Apprendre les mises' },
     goal: {
-      en: 'You have a strong red suit and the Red 0. Bid for it — you need those points, not just tricks.',
-      fr: 'Tu as du rouge fort et le 0 rouge. Mise dessus — ce sont les points qu’il te faut, pas juste des levées.',
+      en: 'You have a strong red suit and the Red 0. Bid for it. You need those points, not just tricks.',
+      fr: 'Tu as du rouge fort et le 0 rouge. Mise dessus. Ce sont les points qu’il te faut, pas juste des levées.',
     },
   },
   {
@@ -45,8 +45,8 @@ export const TEACHING_DEALS: readonly TeachingDeal[] = [
     seed: 3,
     label: { en: 'Defend a contract', fr: 'Défendre contre un contrat' },
     goal: {
-      en: 'A weak hand: let someone else take the contract, then take points off them — defenders keep everything they capture.',
-      fr: 'Une main faible : laisse un autre prendre le contrat, puis vole-lui des points — les défenseurs gardent tout ce qu’ils prennent.',
+      en: 'A weak hand: let someone else take the contract, then take points off them. Defenders keep everything they capture.',
+      fr: 'Une main faible : laisse un autre prendre le contrat, puis vole-lui des points. Les défenseurs gardent tout ce qu’ils prennent.',
     },
   },
 ];

@@ -92,8 +92,8 @@ function bidTip(view: SeatView, bid: BidChoice, lang: CoachLang): string {
     view.bids.every((b) => b.choice.kind === 'pass');
   if (dealerForced) {
     return lang === 'fr'
-      ? 'Trois passes — passer te force à 7. Prépare-toi : ta plus longue couleur comme atout, ton partenaire en renfort, et le 0 brun sorti au plus vite.'
-      : 'Three passes — passing puts the forced 7 on you. Plan for it: longest suit as trump, lean on your partner, and get the brown 0 out early.';
+      ? 'Trois passes : passer te force à 7. Prépare-toi : ta plus longue couleur comme atout, ton partenaire en renfort, et le 0 brun sorti au plus vite.'
+      : 'Three passes: passing puts the forced 7 on you. Plan for it: longest suit as trump, lean on your partner, and get the brown 0 out early.';
   }
   // Read the dealt hand so the recommendation rests on concrete, qualitative
   // facts (never percentages — a product decision). All facts derive from
@@ -135,14 +135,14 @@ function bidTip(view: SeatView, bid: BidChoice, lang: CoachLang): string {
           : ', and look to unload the brown 0'
         : '';
     return fr
-      ? `Main mince — ta plus longue couleur ne fait que ${longest} et tu manques de grosses cartes. Passe et défends${passTail}.`
-      : `Thin hand — your longest suit is only ${longest} and you're short of top cards. Pass and defend${passTail}.`;
+      ? `Main mince : ta plus longue couleur ne fait que ${longest} et tu manques de grosses cartes. Passe et défends${passTail}.`
+      : `Thin hand: your longest suit is only ${longest} and you're short of top cards. Pass and defend${passTail}.`;
   }
 
   if (bid.sansAtout) {
     return fr
-      ? `Des gagnantes dans chaque couleur — mise ${bid.value} sans atout. Sans atout, chaque 7 que tu tiens est une levée sûre${assetTail}.`
-      : `Winners in every suit — bid ${bid.value} sans atout. With no trump, every 7 you hold is a sure trick${assetTail}.`;
+      ? `Des gagnantes dans chaque couleur. Mise ${bid.value} sans atout. Sans atout, chaque 7 que tu tiens est une levée sûre${assetTail}.`
+      : `Winners in every suit: bid ${bid.value} sans atout. With no trump, every 7 you hold is a sure trick${assetTail}.`;
   }
 
   // Trump bid: describe how strong the chosen suit actually is.
@@ -166,15 +166,13 @@ function bidTip(view: SeatView, bid: BidChoice, lang: CoachLang): string {
   if (shape.runFromTop >= 3) {
     topNote = fr ? `, dont une suite 7-6-5 de levées sûres` : `, incl. a 7-6-5 run of sure tricks`;
   } else if (shape.runFromTop === 2) {
-    topNote = fr
-      ? ` dont le 7 et le 6 — deux levées sûres`
-      : ` incl. the 7 and 6 — two sure tricks`;
+    topNote = fr ? ` dont le 7 et le 6, deux levées sûres` : ` incl. the 7 and 6, two sure tricks`;
   } else if (shape.holds7) {
     topNote = fr
       ? ` dont le 7, qui gagne toujours comme atout`
       : ` incl. the 7, which always wins as trump`;
   } else if (shape.count >= 4) {
-    topNote = fr ? ` — tu contrôles la couleur` : ` — that's control of the suit`;
+    topNote = fr ? ` : tu contrôles la couleur` : `: that's control of the suit`;
   } else {
     topNote = '';
   }
@@ -211,8 +209,8 @@ function playTip(view: SeatView, card: Card, lang: CoachLang): string {
   if (isRedZero(card) && ctx.ledSuit !== null && certainRedZeroRuff(view, [card]) !== null) {
     const led = fr ? SUIT_NAME.fr[ctx.ledSuit] : SUIT_NAME.en[ctx.ledSuit].toLowerCase();
     return fr
-      ? `Coupe avec le ${n} — même ton plus petit atout prend la levée en ${led}, et il encaisse son propre +5 : 6 points, sans surcoupe possible.`
-      : `Ruff with the ${n} — even your weakest trump takes a ${led} trick, and it banks its own +5: 6 points, with no over-ruff left behind you.`;
+      ? `Coupe avec le ${n} : même ton plus petit atout prend la levée en ${led}, et il encaisse son propre +5 : 6 points, sans surcoupe possible.`
+      : `Ruff with the ${n}: even your weakest trump takes a ${led} trick, and it banks its own +5: 6 points, with no over-ruff left behind you.`;
   }
 
   // Opening lead as declarer — this card names trump.
@@ -224,12 +222,12 @@ function playTip(view: SeatView, card: Card, lang: CoachLang): string {
   ) {
     if (view.contract.forced) {
       return fr
-        ? `Forcé à 7 — nomme ta plus longue couleur comme atout (${SUIT_NAME.fr[card.suit]}), appuie-toi sur ton partenaire et refile le 0 brun sur leurs levées.`
-        : `Forced to 7 — name your longest suit trump (${SUIT_NAME.en[card.suit]}), lean on your partner, and dump the brown 0 on their tricks.`;
+        ? `Forcé à 7 : nomme ta plus longue couleur comme atout (${SUIT_NAME.fr[card.suit]}), appuie-toi sur ton partenaire et refile le 0 brun sur leurs levées.`
+        : `Forced to 7: name your longest suit trump (${SUIT_NAME.en[card.suit]}), lean on your partner, and dump the brown 0 on their tricks.`;
     }
     return fr
-      ? `Entame en ${SUIT_NAME.fr[card.suit]} — ta première carte nomme l'atout, et entamer haut commence à faire sortir les leurs.`
-      : `Lead ${SUIT_NAME.en[card.suit]} — your first card names it trump, and leading high starts drawing theirs.`;
+      ? `Entame en ${SUIT_NAME.fr[card.suit]} : ta première carte nomme l'atout, et entamer haut commence à faire sortir les leurs.`
+      : `Lead ${SUIT_NAME.en[card.suit]}: your first card names it trump, and leading high starts drawing theirs.`;
   }
 
   if (ctx.position === 0) {
@@ -243,17 +241,17 @@ function playTip(view: SeatView, card: Card, lang: CoachLang): string {
       // to follow — it falls under our winner.
       if (card.suit === 'red' && redZeroLive(view) && !isRedZero(card)) {
         return fr
-          ? `Entame rouge avec ton ${n} — le 0 rouge est encore en jeu, et celui qui le tient doit fournir : il peut tomber sous ta gagnante pour +5.`
-          : `Lead red with your ${n} — the Red 0 is still out, and whoever holds it must follow: it can fall under your winner for +5.`;
+          ? `Entame rouge avec ton ${n}. Le 0 rouge est encore en jeu, et celui qui le tient doit fournir : il peut tomber sous ta gagnante pour +5.`
+          : `Lead red with your ${n}. The Red 0 is still out, and whoever holds it must follow: it can fall under your winner for +5.`;
       }
       if (concealedBy(card, view)) {
         return fr
-          ? `Encaisse avec le ${n} — il gagne les mêmes levées que tes plus hautes et ne dit rien à la table.`
-          : `Cash with ${n} — it wins the same tricks as your higher cards and tells the table nothing.`;
+          ? `Encaisse avec le ${n} : il gagne les mêmes levées que tes plus hautes et ne dit rien à la table.`
+          : `Cash with ${n}: it wins the same tricks as your higher cards and tells the table nothing.`;
       }
       return fr
-        ? `Encaisse ton ${n} — rien en jeu ne peut le battre.`
-        : `Cash your ${n} — nothing out can beat it.`;
+        ? `Encaisse ton ${n} : rien en jeu ne peut le battre.`
+        : `Cash your ${n}: nothing out can beat it.`;
     }
     return fr
       ? `Entame petit avec le ${n}; garde tes grosses cartes pour plus tard.`
@@ -263,56 +261,56 @@ function playTip(view: SeatView, card: Card, lang: CoachLang): string {
   if (ctx.partnerWinning) {
     if (isRedZero(card))
       return fr
-        ? 'Ton partenaire a la levée — passe le 0 rouge pour le +5.'
-        : 'Your partner has this trick — cash the Red 0 for +5.';
+        ? 'Ton partenaire a la levée. Passe le 0 rouge pour le +5.'
+        : 'Your partner has this trick. Cash the Red 0 for +5.';
     return fr
-      ? `Ton partenaire est en train de gagner — joue le ${n} bas, ne passe pas par-dessus ton propre camp.`
-      : `Your partner is winning — play ${n} low and don't overtake your own side.`;
+      ? `Ton partenaire est en train de gagner. Joue le ${n} bas, ne passe pas par-dessus ton propre camp.`
+      : `Your partner is winning. Play ${n} low and don't overtake your own side.`;
   }
 
   // An opponent currently leads the trick.
   if (wouldWin(card, view)) {
     if (view.currentTrick.some((p) => isRedZero(p.card))) {
       return fr
-        ? `Gagne celle-là avec le ${n} — le 0 rouge dedans vaut +5.`
-        : `Win this one with ${n} — the Red 0 in it is worth +5.`;
+        ? `Gagne celle-là avec le ${n} : le 0 rouge dedans vaut +5.`
+        : `Win this one with ${n}: the Red 0 in it is worth +5.`;
     }
     const cheap = cheapestWinner(legalCards(view.hand, ctx.ledSuit), view);
     if (cheap !== null && isBoss(cheap, view, true)) {
       if (concealedBy(card, view)) {
         return fr
-          ? `Gagne avec le ${n} — la plus petite de tes égales prend la même levée sans montrer ton jeu.`
-          : `Win with ${n} — the lowest of your equals takes the same trick without showing your hand.`;
+          ? `Gagne avec le ${n} : la plus petite de tes égales prend la même levée sans montrer ton jeu.`
+          : `Win with ${n}: the lowest of your equals takes the same trick without showing your hand.`;
       }
       return fr
-        ? `Prends la levée avec ton ${n} — impossible à battre.`
-        : `Take the trick with your ${n} — it can't be beaten.`;
+        ? `Prends la levée avec ton ${n}, impossible à battre.`
+        : `Take the trick with your ${n}. It can't be beaten.`;
     }
     if (view.trump !== null && card.suit === view.trump && card.suit !== ctx.ledSuit) {
       return fr
-        ? `Coupe avec le ${n} pour prendre la levée — tu n'as plus la couleur demandée.`
-        : `Ruff with ${n} to take the trick — you're out of the led suit.`;
+        ? `Coupe avec le ${n} pour prendre la levée. Tu n'as plus la couleur demandée.`
+        : `Ruff with ${n} to take the trick. You're out of the led suit.`;
     }
     return fr
-      ? `Prends-la avec le ${n} — la carte la moins chère qui gagne quand même.`
-      : `Take it with ${n} — the cheapest card that still wins.`;
+      ? `Prends-la avec le ${n} : la carte la moins chère qui gagne quand même.`
+      : `Take it with ${n}: the cheapest card that still wins.`;
   }
 
   if (isBrownZero(card))
     return fr
-      ? 'Tu ne peux pas gagner celle-là — donne-leur le 0 brun pour le −3.'
-      : "You can't win this — dump the Brown 0 on them for −3.";
+      ? 'Tu ne peux pas gagner celle-là. Donne-leur le 0 brun pour le −3.'
+      : "You can't win this. Dump the Brown 0 on them for −3.";
 
   // Ducking with the low brown while the −3 is still ours: the escape card.
   if (card.suit === 'brown' && !isBrownZero(card) && view.hand.some(isBrownZero)) {
     return fr
-      ? `Fournis le ${n} et perds la levée — ne gagne jamais celle où ton 0 brun devra atterrir.`
-      : `Duck with ${n} — never win the trick your Brown 0 has to leave in.`;
+      ? `Fournis le ${n} et perds la levée. Ne gagne jamais celle où ton 0 brun devra atterrir.`
+      : `Duck with ${n}: never win the trick your Brown 0 has to leave in.`;
   }
   if (view.trump !== null && card.suit === view.trump) {
     return fr
-      ? `Pas moyen de gagner à bon compte — garde tes atouts et ne jette le ${n} que s'il n'y a rien d'autre.`
-      : `Can't win cheaply — hold your trumps and throw ${n} only if nothing else.`;
+      ? `Pas moyen de gagner à bon compte. Garde tes atouts et ne jette le ${n} que s'il n'y a rien d'autre.`
+      : `Can't win cheaply. Hold your trumps and throw ${n} only if nothing else.`;
   }
 
   // Sloughing the last card of a side suit: a void is a future ruff.
@@ -327,20 +325,20 @@ function playTip(view: SeatView, card: Card, lang: CoachLang): string {
   ) {
     const redNote = redZeroLive(view) && card.suit !== 'red';
     return fr
-      ? `Jette ton dernier ${SUIT_NAME.fr[card.suit]} — une chute là te permet de couper ensuite${redNote ? ', et le 0 rouge est encore en jeu' : ''}.`
-      : `Throw your last ${SUIT_NAME.en[card.suit]} — a void there lets you ruff later${redNote ? ', and the Red 0 is still out' : ''}.`;
+      ? `Jette ton dernier ${SUIT_NAME.fr[card.suit]} : une chute là te permet de couper ensuite${redNote ? ', et le 0 rouge est encore en jeu' : ''}.`
+      : `Throw your last ${SUIT_NAME.en[card.suit]}: a void there lets you ruff later${redNote ? ', and the Red 0 is still out' : ''}.`;
   }
 
   const keepingRedZero = view.hand.some(isRedZero) && !isRedZero(card);
   if (keepingRedZero) {
     return fr
-      ? `Tu ne peux pas gagner — jette le ${n} et garde le 0 rouge pour plus tard.`
-      : `You can't win — throw ${n} and keep the Red 0 for later.`;
+      ? `Tu ne peux pas gagner. Jette le ${n} et garde le 0 rouge pour plus tard.`
+      : `You can't win. Throw ${n} and keep the Red 0 for later.`;
   }
   const redWatch = redZeroLive(view) && card.suit !== 'red';
   return fr
-    ? `Tu ne peux pas gagner cette levée — jette ta carte la plus faible, le ${n}.${redWatch ? ' Le 0 rouge est encore en jeu — garde de quoi gagner une levée rouge.' : ''}`
-    : `You can't win this trick — throw your weakest card, ${n}.${redWatch ? ' The Red 0 is still out — keep a way to win a red trick.' : ''}`;
+    ? `Tu ne peux pas gagner cette levée. Jette ta carte la plus faible, le ${n}.${redWatch ? ' Le 0 rouge est encore en jeu : garde de quoi gagner une levée rouge.' : ''}`
+    : `You can't win this trick. Throw your weakest card, ${n}.${redWatch ? ' The Red 0 is still out: keep a way to win a red trick.' : ''}`;
 }
 
 /** True when `card` is the low end of a run of equals — the concealment play. */

@@ -30,11 +30,11 @@ function latch(): void {
 
 const T: Record<Lang, { line: string; dismiss: string }> = {
   en: {
-    line: 'Keep Jaffre on your home screen — one tap and it opens like an app.',
+    line: 'Keep Jaffre on your home screen. One tap and it opens like an app.',
     dismiss: 'Dismiss',
   },
   fr: {
-    line: 'Garde Jaffre sur ton écran d’accueil — une touche et ça ouvre comme une app.',
+    line: 'Garde Jaffre sur ton écran d’accueil : une touche et ça ouvre comme une app.',
     dismiss: 'Fermer',
   },
 };

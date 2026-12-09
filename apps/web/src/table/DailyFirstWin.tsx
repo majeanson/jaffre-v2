@@ -4,8 +4,8 @@ import { useState } from 'react';
 const KEY = 'jaffre:firstWinDay';
 
 const T: Record<Lang, { chip: string; sub: string }> = {
-  en: { chip: 'First win today', sub: 'Nice — see you tomorrow?' },
-  fr: { chip: 'Première victoire du jour', sub: 'Beau travail — à demain?' },
+  en: { chip: 'First win today', sub: 'Nice: see you tomorrow?' },
+  fr: { chip: 'Première victoire du jour', sub: 'Beau travail : à demain?' },
 };
 
 /** Local calendar day, so "today" means the player's today. */

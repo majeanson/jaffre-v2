@@ -6,12 +6,12 @@ const T: Record<Lang, { gameLog: string; close: string; emptyLog: string }> = {
   en: {
     gameLog: 'Game log',
     close: 'Close log',
-    emptyLog: 'No moves yet — the log fills in as the hand plays out.',
+    emptyLog: 'No moves yet: the log fills in as the hand plays out.',
   },
   fr: {
     gameLog: 'Journal de partie',
     close: 'Fermer le journal',
-    emptyLog: 'Aucun coup encore — le journal se remplit à mesure que la main se joue.',
+    emptyLog: 'Aucun coup encore : le journal se remplit à mesure que la main se joue.',
   },
 };
 

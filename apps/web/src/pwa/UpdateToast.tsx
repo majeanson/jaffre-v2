@@ -5,8 +5,8 @@ import { useLang } from '@jaffre/ui';
 import { SLOT_UPDATE, useBottomSlot } from '../components/bottomSlot.js';
 
 const T: Record<Lang, { updating: string }> = {
-  en: { updating: 'New version — updating…' },
-  fr: { updating: 'Nouvelle version — mise à jour…' },
+  en: { updating: 'New version: updating…' },
+  fr: { updating: 'Nouvelle version : mise à jour…' },
 };
 
 /** How often a running tab re-checks for a fresh deploy, so a long-lived

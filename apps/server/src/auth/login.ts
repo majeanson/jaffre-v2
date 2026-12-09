@@ -67,7 +67,7 @@ export async function sendLoginCode(apiKey: string, email: string, code: string)
       body: JSON.stringify({
         from: EMAIL_FROM,
         to: [email],
-        subject: `${code} — ton code Jaffre / your Jaffre code`,
+        subject: `${code} : ton code Jaffre / your Jaffre code`,
         text,
       }),
     });

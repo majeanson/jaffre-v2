@@ -46,10 +46,10 @@ const T: Record<
     wantsYou: (host) => `${host} wants you`,
     seatsLine: (n) =>
       n === 0
-        ? 'the table is full — watch the game.'
+        ? 'the table is full. Watch the game.'
         : n === 1
-          ? 'at the table — one seat open.'
-          : `at the table — ${String(n)} seats open.`,
+          ? 'at the table. One seat open.'
+          : `at the table. ${String(n)} seats open.`,
     room: (code) => `Room ${code}`,
     openSeat: 'Open seat',
     open: 'Open',
@@ -72,10 +72,10 @@ const T: Record<
     wantsYou: (host) => `${host} t'attend`,
     seatsLine: (n) =>
       n === 0
-        ? 'la table est pleine — regarde la partie.'
+        ? 'la table est pleine. Regarde la partie.'
         : n === 1
-          ? 'à la table — un siège libre.'
-          : `à la table — ${String(n)} sièges libres.`,
+          ? 'à la table. Un siège libre.'
+          : `à la table. ${String(n)} sièges libres.`,
     room: (code) => `Salon ${code}`,
     openSeat: 'Siège libre',
     open: 'Libre',

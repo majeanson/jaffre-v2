@@ -25,11 +25,11 @@ function dismissPracticeNudge(): void {
 
 const T: Record<Lang, { nudge: string; dismiss: string }> = {
   en: {
-    nudge: 'New to Jaffre? Try a practice game — the Coach will guide you.',
+    nudge: 'New to Jaffre? Try a practice game: the Coach will guide you.',
     dismiss: 'Dismiss',
   },
   fr: {
-    nudge: 'Nouveau ici? Essaie une partie de pratique — le Coach te guide.',
+    nudge: 'Nouveau ici? Essaie une partie de pratique : le Coach te guide.',
     dismiss: 'Fermer',
   },
 };

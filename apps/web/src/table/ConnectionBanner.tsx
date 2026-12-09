@@ -5,12 +5,12 @@ import { useGameStore } from '../state/gameStore.js';
 const T: Record<Lang, { reconnecting: string; lost: string; backToMenu: string }> = {
   en: {
     reconnecting: 'Reconnecting…',
-    lost: 'Connection lost — retrying…',
+    lost: 'Connection lost: retrying…',
     backToMenu: 'Back to menu',
   },
   fr: {
     reconnecting: 'Reconnexion…',
-    lost: 'Connexion perdue — nouvelle tentative…',
+    lost: 'Connexion perdue : nouvelle tentative…',
     backToMenu: 'Retour au menu',
   },
 };

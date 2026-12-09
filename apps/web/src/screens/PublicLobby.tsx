@@ -38,9 +38,9 @@ const T: Record<
     live: 'Live list',
     join: 'Join',
     watch: 'Watch',
-    watchHint: 'Game in progress — join as a spectator',
+    watchHint: 'Game in progress: join as a spectator',
     dropIn: 'Drop in',
-    dropInHint: 'Game in progress — take a bot’s seat',
+    dropInHint: 'Game in progress: take a bot’s seat',
     full: 'Full',
     seats: (n, cap) => `${String(n)}/${String(cap)} seated`,
     playing: (n, cap) => `${String(n)}/${String(cap)} playing`,
@@ -54,9 +54,9 @@ const T: Record<
     live: 'Liste en direct',
     join: 'Joindre',
     watch: 'Regarder',
-    watchHint: 'Partie en cours — regarde en spectateur',
+    watchHint: 'Partie en cours : regarde en spectateur',
     dropIn: 'Embarque',
-    dropInHint: 'Partie en cours — prends la place d’un bot',
+    dropInHint: 'Partie en cours : prends la place d’un bot',
     full: 'Complète',
     seats: (n, cap) => `${String(n)}/${String(cap)} assis`,
     playing: (n, cap) => `${String(n)}/${String(cap)} en jeu`,
@@ -154,9 +154,9 @@ export function PublicLobby({ onLeave, onJoin, demoRooms }: PublicLobbyProps) {
                     onClick={() => onJoin(r.code)}
                     aria-label={
                       droppable
-                        ? `${t.dropIn} — ${t.dropInHint}`
+                        ? `${t.dropIn}: ${t.dropInHint}`
                         : playing
-                          ? `${t.watch} — ${t.watchHint}`
+                          ? `${t.watch}: ${t.watchHint}`
                           : undefined
                     }
                   >

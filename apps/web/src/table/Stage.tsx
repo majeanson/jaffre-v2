@@ -8,8 +8,8 @@ import { skipTrickHold } from './useTrickHold.js';
 import type { HeldBanner, TableDerived } from './useTableDerived.js';
 
 const SKIP_HOLD_LABEL: Record<Lang, string> = {
-  en: 'Continue — skip the pause on this trick',
-  fr: 'Continuer — passer la pause sur cette levée',
+  en: 'Continue: skip the pause on this trick',
+  fr: 'Continuer : passer la pause sur cette levée',
 };
 
 export interface StageProps {

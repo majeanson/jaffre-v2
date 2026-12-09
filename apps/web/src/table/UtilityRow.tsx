@@ -9,11 +9,11 @@ import type { LastTrickInfo, SeatChipInfo } from './useTableDerived.js';
 
 const T: Record<Lang, { autoPlay: string; watching: (n: number) => string }> = {
   en: {
-    autoPlay: 'Auto-play — let a hard bot take your turns while you step away',
+    autoPlay: 'Auto-play: let a hard bot take your turns while you step away',
     watching: (n) => `${String(n)} watching`,
   },
   fr: {
-    autoPlay: 'Jeu auto — un bot fort joue tes tours pendant que tu t’absentes',
+    autoPlay: 'Jeu auto : un bot fort joue tes tours pendant que tu t’absentes',
     watching: (n) => `${String(n)} spectateur·rices`,
   },
 };

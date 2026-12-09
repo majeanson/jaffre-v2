@@ -76,13 +76,13 @@ const T: Record<
     xp: (into, span) => `${String(into)} / ${String(span)} XP to next level`,
     totalXp: (xp) => `${String(xp)} XP total`,
     nextReward: (label, level) => `Next reward: ${label} at level ${String(level)}`,
-    trackDone: 'Track complete — every level reward is yours.',
+    trackDone: 'Track complete: every level reward is yours.',
     howTitle: 'How you earn XP',
     // Online-qualified: practice games run through the same engine but never
     // touch /api/stats, so they earn no XP at all — saying otherwise here
     // would promise a bar that never moves (see Overlays.tsx's showXp).
     howBlurb:
-      "Every game you finish online moves you forward — practice doesn't earn XP. Wins and made bids move you faster.",
+      "Every game you finish online moves you forward. Practice doesn't earn XP. Wins and made bids move you faster.",
     perGame: 'per game played',
     perWin: 'per win',
     perBid: 'per made bid',
@@ -93,11 +93,11 @@ const T: Record<
     theme: 'Theme',
     felt: 'Felt',
     sweep: 'Trick sweep',
-    equipHint: 'Unlocked — tap to equip',
+    equipHint: 'Unlocked: tap to equip',
     breather: 'Breather level',
     challengesTitle: 'Beyond the track',
     challengesBlurb:
-      'Challenge skins and themes — streaks, win rate, sans-atout, your nemesis — unlock from how you play, not how much. Find them in the Collection and next to their Awards.',
+      'Challenge skins and themes (streaks, win rate, sans-atout, your nemesis) unlock from how you play, not how much. Find them in the Collection and next to their Awards.',
   },
   fr: {
     title: 'Parcours',
@@ -109,10 +109,10 @@ const T: Record<
     xp: (into, span) => `${String(into)} / ${String(span)} XP vers le prochain niveau`,
     totalXp: (xp) => `${String(xp)} XP au total`,
     nextReward: (label, level) => `Prochaine récompense : ${label} au niveau ${String(level)}`,
-    trackDone: 'Parcours terminé — toutes les récompenses de niveau sont à toi.',
+    trackDone: 'Parcours terminé : toutes les récompenses de niveau sont à toi.',
     howTitle: 'Comment gagner des XP',
     howBlurb:
-      'Chaque partie terminée en ligne te fait avancer — la pratique ne rapporte pas de XP. Les victoires et les mises réussies, encore plus.',
+      'Chaque partie terminée en ligne te fait avancer : la pratique ne rapporte pas de XP. Les victoires et les mises réussies, encore plus.',
     perGame: 'par partie jouée',
     perWin: 'par victoire',
     perBid: 'par mise réussie',
@@ -123,11 +123,11 @@ const T: Record<
     theme: 'Thème',
     felt: 'Tapis',
     sweep: 'Ramassage',
-    equipHint: 'Débloqué — touche pour équiper',
+    equipHint: 'Débloqué : touche pour équiper',
     breather: 'Pas de récompense',
     challengesTitle: 'Au-delà du parcours',
     challengesBlurb:
-      'Les habillages et thèmes défis — séquences, taux de victoires, sans-atout, ta némésis — se débloquent selon ta façon de jouer, pas selon le nombre de parties. Ils sont dans la Collection et à côté de leur récompense.',
+      'Les habillages et thèmes défis (séquences, taux de victoires, sans-atout, ta némésis) se débloquent selon ta façon de jouer, pas selon le nombre de parties. Ils sont dans la Collection et à côté de leur récompense.',
   },
 };
 

@@ -78,8 +78,8 @@ const T: Record<
     tonight: 'Tonight:',
     sun: 'Sun',
     moon: 'Moon',
-    gamesSun: 'Games — Sun',
-    gamesMoon: 'Games — Moon',
+    gamesSun: 'Games: Sun',
+    gamesMoon: 'Games: Moon',
     stillAtTable: 'Still at the table',
     ready: 'Ready',
     away: 'Away',
@@ -107,10 +107,10 @@ const T: Record<
     rating: 'Rating',
     teamLabel: (t) => TEAM_LABELS.en[t],
     hailMaryWonTitle: 'Hail Mary!',
-    hailMaryLostTitle: '12 sans atout — missed',
-    hailMaryWonMsg: (team) => `${team} called 12 sans atout and swept it — instant win.`,
+    hailMaryLostTitle: '12 sans atout: missed',
+    hailMaryWonMsg: (team) => `${team} called 12 sans atout and swept it, instant win.`,
     hailMaryLostMsg: (bidder, winner) =>
-      `${bidder} went for 12 sans atout and missed — ${winner} take the game.`,
+      `${bidder} went for 12 sans atout and missed. ${winner} take the game.`,
     takeaway: 'One thing to work on',
     seeRecord: 'Replay it from Your record →',
     daily: 'Today’s Hand of the Day is waiting →',
@@ -125,8 +125,8 @@ const T: Record<
     tonight: 'Ce soir :',
     sun: 'Soleil',
     moon: 'Lune',
-    gamesSun: 'Parties — Soleil',
-    gamesMoon: 'Parties — Lune',
+    gamesSun: 'Parties : Soleil',
+    gamesMoon: 'Parties : Lune',
     stillAtTable: 'Encore à la table',
     ready: 'Prêt',
     away: 'Absent',
@@ -154,11 +154,11 @@ const T: Record<
     rating: 'Cote',
     teamLabel: (t) => teamLabelWithArticle(t, 'fr'),
     hailMaryWonTitle: 'Coup de grâce!',
-    hailMaryLostTitle: '12 sans atout — raté',
+    hailMaryLostTitle: '12 sans atout : raté',
     hailMaryWonMsg: (team) =>
-      `${team} a demandé 12 sans atout et a tout ramassé — victoire immédiate.`,
+      `${team} a demandé 12 sans atout et a tout ramassé, victoire immédiate.`,
     hailMaryLostMsg: (bidder, winner) =>
-      `${bidder} a tenté le 12 sans atout et l'a raté — ${winner} remporte la partie.`,
+      `${bidder} a tenté le 12 sans atout et l'a raté. ${winner} remporte la partie.`,
     takeaway: 'Une affaire à travailler',
     seeRecord: 'Rejoue-la depuis Ton record →',
     daily: 'La main du jour t’attend →',
@@ -594,7 +594,7 @@ export function GameRecap({
             {names[winner]} & {names[winner + 2]}
           </p>
           <p className="mt-[0.2em] font-arcade-display text-[1.6em] tabular-nums text-(--color-ap-text)">
-            {scores[0]} — {scores[1]}
+            {scores[0]} – {scores[1]}
           </p>
           {myRating !== undefined && (
             <p className="mt-[0.3em] font-arcade-ui text-[0.8em] tabular-nums text-(--color-ap-text)">
@@ -675,7 +675,7 @@ export function GameRecap({
                 <span style={{ color: TEAM_COLOR[0] }}>
                   {t.sun} {seriesWins[0]}
                 </span>
-                {' — '}
+                {' – '}
                 <span style={{ color: TEAM_COLOR[1] }}>
                   {t.moon} {seriesWins[1]}
                 </span>

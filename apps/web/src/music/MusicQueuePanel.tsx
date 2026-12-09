@@ -23,7 +23,7 @@ const T: Record<
 > = {
   en: {
     heading: 'Music',
-    empty: 'Nothing queued — paste a YouTube link to start the music.',
+    empty: 'Nothing queued: paste a YouTube link to start the music.',
     placeholder: 'Paste a YouTube link…',
     inputLabel: 'YouTube link',
     add: 'Add',
@@ -37,7 +37,7 @@ const T: Record<
   },
   fr: {
     heading: 'Musique',
-    empty: 'Rien en file — colle un lien YouTube pour lancer le son.',
+    empty: 'Rien en file : colle un lien YouTube pour lancer le son.',
     placeholder: 'Colle un lien YouTube…',
     inputLabel: 'Lien YouTube',
     add: 'Ajouter',

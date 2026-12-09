@@ -2,8 +2,8 @@ import { useLang, type Lang } from '@jaffre/ui';
 import { isLinked } from '../net/auth.js';
 
 const T: Record<Lang, { nudge: string }> = {
-  en: { nudge: 'Keep your games — tap Log in on the home screen.' },
-  fr: { nudge: "Garde tes parties — touche Connexion à l'accueil." },
+  en: { nudge: 'Keep your games: tap Log in on the home screen.' },
+  fr: { nudge: "Garde tes parties : touche Connexion à l'accueil." },
 };
 
 /** The one-line nudge for quiet moments (game recap, lobby) — muted text,

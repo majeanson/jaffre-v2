@@ -111,7 +111,7 @@ export async function joinVoice(): Promise<void> {
   } catch {
     useVoiceStore
       .getState()
-      .setStatus('error', 'Mic unavailable — voice is off, the game continues.');
+      .setStatus('error', 'Mic unavailable: voice is off, the game continues.');
     return;
   }
   localStream = stream;
