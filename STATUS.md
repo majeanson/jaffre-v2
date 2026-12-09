@@ -48,7 +48,8 @@ previous: 2026-07-30, the completions pass).
   ronde/siège; EN strings pinned by e2e), replay viewer, scene catalog.
   Unknown paths answer a real 404 (static bilingual `public/404.html` via
   `not_found_handling = "404-page"`); a malformed `/join/…` still gets the
-  shell so the in-app bad-link notice shows.
+  shell so the in-app bad-link notice shows. The tab title follows the
+  language (`lang.ts` `stampLang`), except on `/join/…` (server share title).
 
 ## The gates (all green at checkpoint)
 

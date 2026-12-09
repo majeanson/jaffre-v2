@@ -9,6 +9,11 @@ export const LANGS = [
 
 const KEY = 'jaffre-lang';
 
+const T: Record<Lang, { title: string }> = {
+  en: { title: 'Jaffre · 4-player card game' },
+  fr: { title: 'Jaffre · jeu de cartes à 4' },
+};
+
 const listeners = new Set<() => void>();
 
 /** Scene-viewer-only ephemeral override — see overrideLang. */
@@ -21,9 +26,19 @@ export function currentLang(): Lang {
   return navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en';
 }
 
+/** Stamp a language onto the document: the lang attribute and the tab title.
+ * The title follows the language so tabs, bookmarks and history read in the
+ * player's own words. A /join/<code> page keeps its title untouched: the
+ * server rewrote it ("Join my Jaffre table") for that share link, which is
+ * also why main.tsx runs initLang before consumeJoinPath strips the path. */
+function stampLang(lang: Lang): void {
+  document.documentElement.lang = lang === 'fr' ? 'fr-CA' : 'en';
+  if (!location.pathname.startsWith('/join/')) document.title = T[lang].title;
+}
+
 export function applyLang(lang: Lang): void {
   localStorage.setItem(KEY, lang);
-  document.documentElement.lang = lang === 'fr' ? 'fr-CA' : 'en';
+  stampLang(lang);
   for (const notify of listeners) notify();
 }
 
@@ -34,12 +49,12 @@ export function applyLang(lang: Lang): void {
  * in-memory override is discarded by any reload, which is exactly right. */
 export function overrideLang(lang: Lang | null): void {
   override = lang;
-  document.documentElement.lang = currentLang() === 'fr' ? 'fr-CA' : 'en';
+  stampLang(currentLang());
   for (const notify of listeners) notify();
 }
 
 export function initLang(): void {
-  document.documentElement.lang = currentLang() === 'fr' ? 'fr-CA' : 'en';
+  stampLang(currentLang());
 }
 
 function subscribe(notify: () => void): () => void {
