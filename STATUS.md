@@ -4,8 +4,9 @@ What is DONE and VERIFIED, so future work starts from trust instead of
 re-checking. Updated at major checkpoints only. Details live in git history
 and `docs/archive/` (completed plans + the retired polishing backlog).
 
-Last checkpoint: **2026-11-27** (security headers + toolchain — see below;
-previous: 2026-07-30, the completions pass).
+Last checkpoint: **2026-12-10** (platform edges checkpoint — see below;
+previous: 2026-11-27 security headers + toolchain, 2026-07-30 the completions
+pass).
 
 ## Shipped and settled
 
@@ -53,12 +54,13 @@ previous: 2026-07-30, the completions pass).
 
 ## The gates (all green at checkpoint)
 
-- 244 Playwright tests in 36 files (`npm run e2e -- --list`, both projects,
-  scenes included; chromium = reduced motion, chromium-motion = the only
-  project that watches pixels move) · scene catalog, each axe-gated
-  (`npm run e2e:scenes`, 127 tests — fast, and the first thing to run; scene
-  count not re-counted) · 200 web unit · 267 server · engine property tests
-  (100% cov, not re-run). Counts as of 2026-11-27.
+- 246 Playwright tests in 36 files (`npm run e2e -- --list`, both projects,
+  scenes included; counted, not run — the full suite runs beside the deploy
+  in CI; chromium = reduced motion, chromium-motion = the only project that
+  watches pixels move) · scene catalog, each axe-gated
+  (`npm run e2e:scenes`, 127 tests — fast, and the first thing to run;
+  127/127 green) · 203 web unit · 269 server · typecheck clean · engine
+  property tests (100% cov, not re-run). Counts as of 2026-12-10.
 - `apps/web/test/violetInk.test.ts` enforces the visual law: **violet pairs
   with ink, never white** (it caught a 4th live instance on its first run).
 - Shots sweep, re-run against the head-to-head/regulars/lazy-felt work
@@ -94,6 +96,46 @@ previous: 2026-07-30, the completions pass).
   CAN reach prod and is caught minutes later, not blocked: on 2026-07-30 a
   red e2e coexisted with a completed deploy, as designed. No PR gate — land
   on main.
+
+## Platform edges checkpoint (2026-12-10)
+
+- **robots.txt is a real file** (`apps/web/public/robots.txt`, `afdf596`), not
+  the SPA shell. `/join/` stays crawlable ON PURPOSE: those pages exist so link
+  scrapers can unfurl share links. `/api/` and `/ws/` are disallowed. It is
+  not precached (`globPatterns` has no `txt`). Pinned in `join.spec.ts`.
+- **The bare HTML says what Jaffre is.** A bilingual `<noscript>` pitch in
+  `index.html` (`94c06d8`) sits OUTSIDE `#root`, plain semantic HTML only — no
+  inline style/script, the CSP forbids it. The meta description and the PWA
+  manifest description are bilingual too (`4817068`): a manifest has one
+  description and no language signal, so it carries both. All use the locked
+  terms levée/mise.
+- **Unknown paths are a real 404** (`3cf0e41`): wrangler
+  `not_found_handling = "404-page"` serves `public/404.html` (small en/fr
+  page); `404.html` is in the SW `globIgnores` because offline navigations
+  already fall back to `index.html`. `/`, built assets, `/api`, `/ws` and
+  `/join/*` are unchanged, and a malformed `/join/…` still gets the shell. The
+  app is hash-routed, so no real path is lost. Pinned by a Playwright test in
+  `join.spec.ts` and server tests in `join.test.ts`.
+- **The tab title follows the player's language** (`b3447bd`): `stampLang` in
+  `lang.ts` sets `<html lang>` and `document.title` from one `T` table, from
+  `initLang`, `applyLang` and `overrideLang`. `/join/…` keeps the server-written
+  share title. `initLang()` therefore runs BEFORE `consumeJoinPath()` in
+  `main.tsx`: that call rewrites the URL to `#room/<code>`, and after it
+  `stampLang` could no longer see the `/join/` path and would overwrite the
+  share title. `langTitle.test.ts` pins it.
+- **Toolchain.** zod 4 (`f991792`), motion 14 (`a2842ab`), vite-plugin-pwa 2
+  (`9381776`), plus two minor-and-patch groups (`bb83f2e`, `28f7358`). The e2e
+  job stays pinned to `ubuntu-24.04` (`f776951`: Playwright 1.61 couldn't
+  install Chromium on ubuntu-26.04; the pin is still in `e2e.yml`).
+- **Test infrastructure.** The motion-spec sweep onset is detected with
+  arm-then-first-going-frame, not two adjacent frames (`8284ef2`): the SNAP
+  ease can land one sample in neither band, so adjacency was frame-phase
+  dependent and flaked CI. `E2E_PORT` moves the e2e/shots server off 8788
+  (`98fee33`), so concurrent suites never fight over the port. The telemetry
+  GET test calls `worker.fetch` directly (`5843a78`).
+- Gate note: `tokenExpiry.test.ts` timed out once (5 s, first dynamic import)
+  in a cold full web run, then passed alone and on rerun — cold start, not a
+  regression.
 
 ## Security headers and toolchain (2026-11-27)
 
