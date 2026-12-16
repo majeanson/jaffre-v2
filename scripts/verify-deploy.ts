@@ -9,7 +9,10 @@
  *   1. /version.json (stamped by the vite build) reports the expected sha —
  *      polled for up to 2 minutes to ride out edge propagation.
  *   2. / (index.html) references hashed JS bundles and each one serves 200 —
- *      catches the "new html, missing assets" class of broken deploy.
+ *      catches the "new html, missing assets" class of broken deploy. Polled
+ *      like (1): a matching version.json only proves ONE edge location has the
+ *      new version, and the next request can still land on one that 404s the
+ *      new hashes. A bundle that is really missing stays 404 and still fails.
  *
  * The custom domain sits behind the zone's bot protection, which 403s plain
  * fetches from CI datacenter IPs. When that happens (and only then), the same
@@ -88,10 +91,24 @@ async function checkAssets(base: string): Promise<void> {
   console.log(`✔ index.html live and all ${assets.length} referenced bundles serve 200`);
 }
 
+async function waitForAssets(base: string): Promise<void> {
+  for (let i = 1; ; i++) {
+    try {
+      // Re-reads index.html every time: the stale half may be the html itself.
+      return await checkAssets(base);
+    } catch (err) {
+      if (err instanceof EdgeBlockedError || i >= ATTEMPTS) throw err;
+      const reason = err instanceof Error ? err.message : String(err);
+      console.log(`  attempt ${i}/${ATTEMPTS}: ${reason} — retrying in ${DELAY_MS / 1000}s`);
+      await sleep(DELAY_MS);
+    }
+  }
+}
+
 async function verifyAgainst(base: string): Promise<void> {
   console.log(`verifying ${base} serves ${EXPECTED.slice(0, 7)} ...`);
   await waitForVersion(base);
-  await checkAssets(base);
+  await waitForAssets(base);
 }
 
 try {
