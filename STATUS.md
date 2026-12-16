@@ -51,6 +51,8 @@ pass).
   `not_found_handling = "404-page"`); a malformed `/join/…` still gets the
   shell so the in-app bad-link notice shows. The tab title follows the
   language (`lang.ts` `stampLang`), except on `/join/…` (server share title).
+  The client reads session tokens as base64url over UTF-8, as the server mints
+  them (`net/auth.ts` `tokenPayload`, pinned by `tokenDecode.test.ts`).
 
 ## The gates (all green at checkpoint)
 

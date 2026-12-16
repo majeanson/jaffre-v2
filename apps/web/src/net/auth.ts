@@ -391,7 +391,7 @@ export async function consumeLoginFragment(): Promise<StoredToken | null> {
   const token = decodeURIComponent(match[1]);
   history.replaceState(null, '', location.pathname + location.search);
   try {
-    const payload = JSON.parse(atob(token.split('.')[0] ?? '')) as {
+    const payload = tokenPayload(token) as {
       uid?: string;
       name?: string;
     };
@@ -440,8 +440,18 @@ export function logOut(): void {
     localStorage.removeItem(k);
 }
 
+/** A token's payload, unverified. The server encodes it as base64url over UTF-8
+ * bytes: a bare `atob` throws on `-` / `_` and garbles accented names.
+ * Throws on a malformed token. */
+function tokenPayload(token: string): unknown {
+  const body = (token.split('.')[0] ?? '').replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(body + '='.repeat((4 - (body.length % 4)) % 4));
+  const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
 function storeToken(data: { userId: string; name: string; token: string }): StoredToken {
-  const payload = JSON.parse(atob(data.token.split('.')[0] ?? '')) as { exp?: number };
+  const payload = tokenPayload(data.token) as { exp?: number };
   const stored: StoredToken = {
     token: data.token,
     userId: data.userId,
