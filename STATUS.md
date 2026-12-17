@@ -136,8 +136,8 @@ pass).
   (`98fee33`), so concurrent suites never fight over the port. The telemetry
   GET test calls `worker.fetch` directly (`5843a78`).
 - Gate note: `tokenExpiry.test.ts` timed out once (5 s, first dynamic import)
-  in a cold full web run, then passed alone and on rerun — cold start, not a
-  regression.
+  in a cold full web run — cold start, not a regression. It and
+  `tokenDecode.test.ts` now warm that import in a 30 s `beforeAll`.
 
 ## Security headers and toolchain (2026-11-27)
 

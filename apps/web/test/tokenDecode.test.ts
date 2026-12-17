@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The server mints token bodies as base64url over UTF-8 bytes. The client once
@@ -19,13 +19,26 @@ function token(name: string, exp: number): string {
   return `${btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.sig`;
 }
 
-beforeEach(() => {
-  store.clear();
+function stubStorage(): void {
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => void store.set(k, v),
     removeItem: (k: string) => void store.delete(k),
   });
+}
+
+// Warm-up: the first import of auth.js loads the whole cosmetics graph, which
+// takes seconds when cold. Pay for it here, not inside a case's 5 s timeout
+// (see tokenExpiry.test.ts, which flaked on it). Storage is stubbed first
+// because those modules may read it as they load.
+beforeAll(async () => {
+  stubStorage();
+  await import('../src/net/auth.js');
+}, 30_000);
+
+beforeEach(() => {
+  store.clear();
+  stubStorage();
   vi.resetModules();
 });
 afterEach(() => vi.unstubAllGlobals());

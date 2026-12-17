@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The server mints `exp` in epoch MILLISECONDS and rejects `exp < Date.now()`.
@@ -15,13 +15,26 @@ function token(exp: number, name = 'Marc'): string {
   return `${body}.sig`;
 }
 
-beforeEach(() => {
-  store.clear();
+function stubStorage(): void {
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => void store.set(k, v),
     removeItem: (k: string) => void store.delete(k),
   });
+}
+
+// Warm-up: the first import of auth.js loads the whole cosmetics graph, which
+// takes seconds when cold and once blew a case's 5 s timeout. Pay for it here;
+// each case still gets a fresh module. Storage is stubbed first because those
+// modules may read it as they load.
+beforeAll(async () => {
+  stubStorage();
+  await import('../src/net/auth.js');
+}, 30_000);
+
+beforeEach(() => {
+  store.clear();
+  stubStorage();
   vi.resetModules();
 });
 afterEach(() => vi.unstubAllGlobals());
