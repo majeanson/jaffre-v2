@@ -7,6 +7,8 @@
  * email app's in-app browser, whose localStorage is NOT the game's browser.
  */
 
+import { b64urlDecode } from './session.js';
+
 export const LOGIN_CODE_TTL_MS = 10 * 60 * 1000; // 10 min to type 6 digits
 export const LOGIN_CODE_MAX_ATTEMPTS = 5; // then the code is dead
 export const LOGIN_START_PER_EMAIL_HOUR = 5;
@@ -121,8 +123,7 @@ export async function verifyGoogleState(
   const body = state.slice(0, dot);
   if ((await hmacB64url(secret, body)) !== state.slice(dot + 1)) return null;
   try {
-    const pad = body.length % 4 === 0 ? '' : '='.repeat(4 - (body.length % 4));
-    const json = atob(body.replace(/-/g, '+').replace(/_/g, '/') + pad);
+    const json = new TextDecoder().decode(b64urlDecode(body));
     const payload = JSON.parse(json) as Partial<Record<keyof GoogleStatePayload, unknown>>;
     if (typeof payload.linkUid !== 'string') return null;
     if (typeof payload.exp !== 'number' || payload.exp < Date.now()) return null;
@@ -171,8 +172,8 @@ export async function exchangeGoogleCode(
     const parts = data.id_token.split('.');
     const body = parts[1];
     if (body === undefined) return null;
-    const pad = body.length % 4 === 0 ? '' : '='.repeat(4 - (body.length % 4));
-    const claims = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/') + pad)) as {
+    // The payload is UTF-8 JSON: atob alone yields one char per byte, so René became RenÃ©.
+    const claims = JSON.parse(new TextDecoder().decode(b64urlDecode(body))) as {
       sub?: unknown;
       email?: unknown;
       name?: unknown;

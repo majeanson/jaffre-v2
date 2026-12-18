@@ -53,6 +53,8 @@ pass).
   language (`lang.ts` `stampLang`), except on `/join/…` (server share title).
   The client reads session tokens as base64url over UTF-8, as the server mints
   them (`net/auth.ts` `tokenPayload`, pinned by `tokenDecode.test.ts`).
+  The server reads Google id_token names the same way, so accents and emoji
+  survive sign-in (`auth/login.ts`, pinned by `login.test.ts`).
 
 ## The gates (all green at checkpoint)
 
