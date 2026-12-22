@@ -21,7 +21,10 @@ test('the lobby share button copies the room link and shows the toast', async ({
   expect(await page.evaluate(() => typeof navigator.share)).toBe('undefined');
 
   await page.getByRole('button', { name: 'Share this table' }).click();
-  await expect(page.getByRole('status')).toHaveText('Link copied');
+  // Filtered: the lobby's chat keeps its own (empty) status line mounted.
+  await expect(page.getByRole('status').filter({ hasText: 'Link copied' })).toHaveText(
+    'Link copied',
+  );
 
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   // The /join path form — the one the Worker can unfurl (routes/join.ts).

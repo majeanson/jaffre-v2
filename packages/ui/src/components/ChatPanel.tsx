@@ -160,6 +160,20 @@ function systemLine(t: (typeof T)['en'], system: NonNullable<ChatMessage['system
   }
 }
 
+/** One stable key per entry. The history is capped (100, client and server), so
+ * past that every new line drops the oldest: index keys would then rewrite
+ * every row, and the live region could re-read the whole list. `at` + sender +
+ * text names an entry; the counter only separates exact duplicates. */
+function entryKeys(entries: readonly ChatMessage[]): string[] {
+  const seen = new Map<string, number>();
+  return entries.map((e) => {
+    const base = JSON.stringify([e.at, e.from, e.text]);
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    return `${base}#${n}`;
+  });
+}
+
 /** Room text chat: message list + input. Compact — shares space with the log. */
 export function ChatPanel({
   entries,
@@ -235,6 +249,8 @@ export function ChatPanel({
     }
   };
 
+  const keys = entryKeys(entries);
+
   const panel = (
     <div data-testid="chat-panel" className={`${ARCADE.panel} flex w-full flex-col gap-1.5 p-2`}>
       <div className="flex items-center justify-between px-1">
@@ -255,7 +271,8 @@ export function ChatPanel({
       <div
         ref={listRef}
         data-testid="chat-messages"
-        role="region"
+        // A log is implicitly a polite live region: new lines are announced.
+        role="log"
         aria-label={t.messages}
         tabIndex={0}
         // Desktop gets a taller list and one type-size up (12→14px): the
@@ -270,13 +287,13 @@ export function ChatPanel({
             // Table narration, not a person talking — muted, centered, no
             // name/timestamp bubble, so it reads as the room's own voice.
             <p
-              key={i}
+              key={keys[i]}
               className="my-1.5 text-center text-[11px] text-(--color-ap-muted) sm:text-xs"
             >
               {systemLine(t, e.system)}
             </p>
           ) : (
-            <p key={i} className="break-words">
+            <p key={keys[i]} className="break-words">
               <span className="tabular-nums text-(--color-ap-muted)">{hhmm(e.at, lang)}</span>{' '}
               <span
                 className="font-bold text-(--color-ap-violet-soft)"
@@ -344,7 +361,16 @@ export function ChatPanel({
             wraps to its own full-width line when it grows chips. */}
         {actions}
       </form>
-      {hint && <p className="px-1 text-[11px] text-(--color-ap-gold)">{t.slowDown}</p>}
+      {/* Stays mounted so the hint is announced when its text appears. While
+          empty it is out of flow, so the panel's flex gap never counts it
+          (not display:none, which would take it out of the a11y tree). */}
+      <p
+        role="status"
+        data-testid="chat-hint"
+        className="px-1 text-[11px] text-(--color-ap-gold) empty:absolute"
+      >
+        {hint && t.slowDown}
+      </p>
     </div>
   );
 

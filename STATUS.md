@@ -57,6 +57,10 @@ pass).
   survive sign-in (`auth/login.ts`, pinned by `login.test.ts`).
   The first-visit practice nudge opens by saying what Jaffre is (a 4-player
   card game) before pointing at bots + the Coach (`home/PracticeNudge.tsx`).
+  An open chat announces new lines (`role="log"`) and the slow-down hint
+  (`role="status"`, always mounted). Rows are keyed by content, not index, so
+  the 100-line cap never rewrites them (`ChatPanel.tsx`, pinned in
+  `chat.spec.ts`). Not yet tried with a real screen reader.
 
 ## The gates (all green at checkpoint)
 
