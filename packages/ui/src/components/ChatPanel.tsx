@@ -6,7 +6,6 @@ const T: Record<
   Lang,
   {
     chat: string;
-    collapse: string;
     messages: string;
     empty: string;
     placeholder: string;
@@ -32,7 +31,6 @@ const T: Record<
 > = {
   en: {
     chat: 'Chat',
-    collapse: 'Collapse chat',
     messages: 'Chat messages',
     empty: 'No messages yet.',
     placeholder: 'Message…',
@@ -64,7 +62,6 @@ const T: Record<
   },
   fr: {
     chat: 'Clavardage',
-    collapse: 'Replier le clavardage',
     messages: 'Messages du clavardage',
     empty: 'Pas encore de messages.',
     placeholder: 'Message…',
@@ -116,16 +113,6 @@ export interface ChatPanelProps {
   readonly entries: readonly ChatMessage[];
   /** Return false to reject the message (e.g. throttled) — shows a "slow down" hint. */
   readonly onSend: (text: string) => boolean;
-  /**
-   * When true (table) the panel collapses to a "Chat" button with an unread
-   * badge, expanding upward as a popover. When false (lobby) it is always open.
-   */
-  readonly collapsible?: boolean;
-  /** Collapsible only: mount with the popover already open (scene viewer). */
-  readonly defaultOpen?: boolean;
-  /** Collapsible only: render the toggle as a borderless cell of a shared
-   * button bar (the bar brings the border/shadow). */
-  readonly plainToggle?: boolean;
   /** Extra controls in the send row, after the Send button (e.g. voice). */
   readonly actions?: ReactNode;
 }
@@ -175,34 +162,17 @@ function entryKeys(entries: readonly ChatMessage[]): string[] {
 }
 
 /** Room text chat: message list + input. Compact — shares space with the log. */
-export function ChatPanel({
-  entries,
-  onSend,
-  collapsible = false,
-  defaultOpen = false,
-  plainToggle = false,
-  actions,
-}: ChatPanelProps) {
+export function ChatPanel({ entries, onSend, actions }: ChatPanelProps) {
   const lang = useLang();
   const t = T[lang];
-  const [open, setOpen] = useState(!collapsible || defaultOpen);
   const [text, setText] = useState('');
   const [hint, setHint] = useState(false);
-  const seenRef = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // System lines (sat/left/dropped/…) are table narration, not a message
-  // from a person — they must never trip the unread badge.
-  const humanEntries = entries.filter((e) => e.system === undefined).length;
-  // While the panel is open every entry counts as read.
-  if (open) seenRef.current = humanEntries;
-  const unread = open ? 0 : humanEntries - seenRef.current;
-
   useEffect(() => {
-    if (open) listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [entries.length, open]);
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [entries.length]);
 
   useEffect(
     () => () => {
@@ -210,20 +180,6 @@ export function ChatPanel({
     },
     [],
   );
-
-  // Collapsible popover: Escape closes it and hands focus back to the toggle,
-  // so the keyboard never gets stranded inside the panel.
-  useEffect(() => {
-    if (!collapsible || !open) return undefined;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        toggleRef.current?.focus();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [collapsible, open]);
 
   /** Send a canned phrase straight out — same throttle path as typing, so a
    * tap-happy player gets the same "slow down" hint. */
@@ -251,22 +207,12 @@ export function ChatPanel({
 
   const keys = entryKeys(entries);
 
-  const panel = (
+  return (
     <div data-testid="chat-panel" className={`${ARCADE.panel} flex w-full flex-col gap-1.5 p-2`}>
       <div className="flex items-center justify-between px-1">
         <span className="text-[11px] font-semibold uppercase tracking-widest text-(--color-ap-muted)">
           {t.chat}
         </span>
-        {collapsible && (
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label={t.collapse}
-            className="rounded px-1.5 text-xs text-(--color-ap-muted) hover:text-(--color-ap-text) cursor-pointer"
-          >
-            ✕
-          </button>
-        )}
       </div>
       <div
         ref={listRef}
@@ -371,59 +317,6 @@ export function ChatPanel({
       >
         {hint && t.slowDown}
       </p>
-    </div>
-  );
-
-  if (!collapsible) return panel;
-
-  return (
-    <div className="relative">
-      <button
-        ref={toggleRef}
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-label={t.chat}
-        title={t.chat}
-        data-testid="chat-toggle"
-        className={`relative cursor-pointer ${plainToggle ? ARCADE.iconBtnCell : ARCADE.iconBtnBase} ${
-          open
-            ? 'bg-(--color-ap-violet) text-(--color-ap-ink)'
-            : plainToggle
-              ? 'text-(--color-ap-text) hover:bg-(--color-ap-panel-hover)'
-              : ARCADE.iconBtnNeutral
-        }`}
-      >
-        <svg
-          aria-hidden
-          viewBox="0 0 24 24"
-          className="size-[1.2em]"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M4 5.5h16v11H9l-4 3.5v-3.5H4z" />
-        </svg>
-        {unread > 0 && (
-          <span
-            data-testid="chat-unread"
-            className="absolute -top-2 -right-2 grid min-w-4.5 place-items-center rounded-full bg-(--color-ap-gold) px-1 text-[10px] font-bold text-(--color-ap-ink)"
-          >
-            {unread > 99 ? '99+' : unread}
-          </span>
-        )}
-      </button>
-      {open && (
-        // Desktop: popover above the toggle, wide enough that a normal
-        // sentence doesn't wrap and the quick chips sit in two rows, not
-        // four. Narrow screens: a bottom sheet pinned to the viewport so it
-        // never overflows the 390px layout.
-        <div className="absolute right-0 bottom-full z-30 mb-2 w-96 max-w-[min(24rem,92vw)] max-sm:fixed max-sm:inset-x-2 max-sm:bottom-2 max-sm:mb-0 max-sm:w-auto max-sm:max-w-none">
-          {panel}
-        </div>
-      )}
     </div>
   );
 }

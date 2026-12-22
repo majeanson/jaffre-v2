@@ -82,8 +82,8 @@ export function RoomComms({
     return () => window.removeEventListener(TOGGLE_EVENT, onToggle);
   }, [variant]);
 
-  // Popover: Escape closes and returns focus to the toggle (same contract the
-  // collapsible ChatPanel used to provide) — through the app-wide layer stack,
+  // Popover: Escape closes and returns focus to the toggle, so the keyboard is
+  // never stranded inside the panel — through the app-wide layer stack,
   // so it closes only this and only when it is the topmost thing open. No Tab
   // trap and no focus grab: the chat input is a place you go on purpose, and
   // taking the keyboard on open would fight the felt.
