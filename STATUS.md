@@ -114,7 +114,8 @@ pass).
   inline style/script, the CSP forbids it. The meta description and the PWA
   manifest description are bilingual too (`4817068`): a manifest has one
   description and no language signal, so it carries both. All use the locked
-  terms levée/mise.
+  terms levée/mise. The pitch says: play online with friends or bots, free, no
+  account to start, turn on JavaScript to play (no link: nothing plays without it).
 - **Unknown paths are a real 404** (`3cf0e41`): wrangler
   `not_found_handling = "404-page"` serves `public/404.html` (small en/fr
   page); `404.html` is in the SW `globIgnores` because offline navigations
