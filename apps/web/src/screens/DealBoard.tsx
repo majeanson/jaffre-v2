@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AvatarChip, PixelWave, useLang, type Lang } from '@jaffre/ui';
 import {
   challengeIsOpen,
@@ -36,6 +36,9 @@ const T: Record<
     replayed: string;
     board: string;
     empty: string;
+    /** The read failed, so we don't know who posted. Never `empty`, which
+     * claims nobody did. */
+    boardFailed: string;
     you: (rank: number) => string;
     scored: (score: number) => string;
     submitting: string;
@@ -65,8 +68,10 @@ const T: Record<
     /** Shown instead of Play once a deal has rolled past its own period —
      * viewing yesterday's board must not offer a button that can't submit. */
     closed: string;
-    /** Offline/network submit failures only — the run is still alive, so this
-     * offers a second try at the SAME log rather than losing it. */
+    /** Two jobs. After a retryable submit failure (offline, network or a server
+     * error) the run is still alive, so this offers a second try at the SAME
+     * log rather than losing it. Under a board that failed to load, it reads
+     * the board again. */
     retry: string;
   }
 > = {
@@ -82,6 +87,7 @@ const T: Record<
     replayed: 'You’ve already played this one.',
     board: 'Today’s board',
     empty: 'Nobody has posted a score yet. Be first.',
+    boardFailed: 'Couldn’t load the board.',
     you: (rank) => `You’re #${String(rank)}`,
     scored: (score) => `You scored ${String(score)}.`,
     submitting: 'Posting your score…',
@@ -116,6 +122,7 @@ const T: Record<
     replayed: 'Tu as déjà joué celle-là.',
     board: 'Le tableau du jour',
     empty: 'Personne n’a encore inscrit de pointage. Sois le premier.',
+    boardFailed: 'Impossible de charger le tableau.',
     you: (rank) => `Tu es #${String(rank)}`,
     scored: (score) => `Tu as fait ${String(score)}.`,
     submitting: 'On inscrit ton pointage…',
@@ -179,20 +186,27 @@ export function DealBoard({
   const [deal, setDeal] = useState<ChallengeDeal>(() => dailyChallenge(now));
   const [board, setBoard] = useState<ChallengeBoard | null>(demoBoard ?? null);
   const [loading, setLoading] = useState(demoBoard === undefined);
+  // Bumped by the board's Retry. It re-runs the read effect rather than
+  // fetching on its own, so a retry sits behind the same `live` guard.
+  const [readAttempt, setReadAttempt] = useState(0);
+  // The deal on screen right now, for the post-submit refresh: that read lives
+  // outside the effect, so `live` can't tell it the player switched deals.
+  const shownDealId = useRef(deal.id);
   const [phase, setPhase] = useState<Phase>(staged ? 'result' : 'browsing');
   const [outcome, setOutcome] = useState<string | null>(staged ? T[lang].scored(14) : null);
   // Shown once, between tapping play and the deal — see the card's own note.
   const [gate, setGate] = useState(demoNameGate ?? false);
   // What the verifier gave back, held for the result screen. Null when the run
-  // never scored (offline / rejected) — that case shows the reason instead.
+  // never scored (retryable failure / rejected) — that case shows the reason instead.
   const [run, setRun] = useState<{ readonly score: number; readonly tricks: number } | null>(
     staged ? { score: 14, tricks: 6 } : null,
   );
   const [copied, setCopied] = useState(false);
   const gamePhase = useGameStore((s) => s.view?.phase);
-  // Held only after a RETRYABLE submit failure (offline/network) — the local
-  // game is deliberately left running (see trySubmit below), so this is the
-  // same action log Retry re-sends. Null the rest of the time.
+  // Held only after a RETRYABLE submit failure (offline, network or a server
+  // error) — the local game is deliberately left running (see trySubmit
+  // below), so this is the same action log Retry re-sends. Null the rest of
+  // the time.
   const [retryActions, setRetryActions] = useState<readonly Action[] | null>(null);
 
   /**
@@ -233,6 +247,7 @@ export function DealBoard({
   useEffect(() => {
     if (demoBoard !== undefined) return;
     let live = true;
+    shownDealId.current = deal.id;
     setLoading(true);
     fetchBoard(deal.id)
       .then((b) => {
@@ -252,7 +267,7 @@ export function DealBoard({
     return () => {
       live = false;
     };
-  }, [deal.id, demoBoard]);
+  }, [deal.id, demoBoard, readAttempt]);
 
   // Tear the challenge down on the way out — a half-played daily left running
   // would otherwise still be there behind the next screen.
@@ -271,10 +286,11 @@ export function DealBoard({
    * Post the run. Shared by the round-end effect below and the Retry button —
    * both submit the identical action log. On a definitive answer (posted, or
    * rejected by the server for cause) the local game tears down as before. On
-   * a retryable failure (offline/network — nothing about the run itself was
-   * wrong) it stays alive: the felt already tore itself down when the last
-   * trick landed, but the actions and the challenge server's judgement of
-   * them are two different things, and only the second one failed.
+   * a retryable failure (offline, network or a server error — nothing about
+   * the run itself was wrong) it stays alive: the felt already tore itself
+   * down when the last trick landed, but the actions and the challenge
+   * server's judgement of them are two different things, and only the second
+   * one failed.
    */
   const trySubmit = (actions: readonly Action[]): void => {
     setPhase('submitting');
@@ -307,7 +323,11 @@ export function DealBoard({
       // actually wanted to look at was the one they never got.
       setPhase('result');
       // Re-read the board so the player sees where their score landed.
-      void fetchBoard(deal.id).then((b) => b !== null && setBoard(b));
+      // Best effort: a failed refresh keeps the board we have, and one that
+      // lands after a switch to another deal is dropped.
+      void fetchBoard(deal.id).then((b) => {
+        if (b !== null && shownDealId.current === deal.id) setBoard(b);
+      });
     });
   };
 
@@ -379,10 +399,10 @@ export function DealBoard({
               >
                 {outcome}
               </p>
-              {/* Only reachable after a RETRYABLE failure (offline/network) —
-                  the local game and its action log are still alive, so this
-                  re-sends the identical run rather than making the player
-                  replay a hand that was never the problem. */}
+              {/* Only reachable after a RETRYABLE failure (offline, network or a
+                  server error) — the local game and its action log are still
+                  alive, so this re-sends the identical run rather than making
+                  the player replay a hand that was never the problem. */}
               {retryActions !== null && (
                 <button
                   type="button"
@@ -576,7 +596,20 @@ export function DealBoard({
             )}
           {loading ? (
             <PixelWave label={t.loading} />
-          ) : board === null || board.board.length === 0 ? (
+          ) : board === null ? (
+            // Not the empty line: a failed read says nothing about who posted.
+            // Play stays available above, since the deal is derived locally.
+            <ShellNote className="flex flex-col items-center gap-2">
+              <p data-testid="board-failed">{t.boardFailed}</p>
+              <button
+                type="button"
+                onClick={() => setReadAttempt((n) => n + 1)}
+                className="font-arcade-ui text-[0.8em] text-(--color-ap-muted) underline decoration-dotted underline-offset-2 hover:text-(--color-ap-text)"
+              >
+                {t.retry}
+              </button>
+            </ShellNote>
+          ) : board.board.length === 0 ? (
             <ShellNote>{t.empty}</ShellNote>
           ) : (
             <ol className="flex flex-col gap-1">

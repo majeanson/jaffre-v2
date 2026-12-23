@@ -190,6 +190,36 @@ test('the name card can place the help dial', async ({ browser }) => {
   await context.close();
 });
 
+test('a board that fails to load says so, and Retry reads it again', async ({ page }) => {
+  // Matched on the exact path, so /api/challenge/submit is never caught. The
+  // app doesn't register its service worker under automation (UpdateToast), so
+  // nothing sits between the page and this route.
+  let failing = true;
+  await page.route(
+    (url) => url.pathname === '/api/challenge',
+    (route) =>
+      failing
+        ? route.fulfill({ status: 500, json: { error: 'Internal error' } })
+        : route.continue(),
+  );
+
+  await page.goto('/#daily');
+  const failed = page.getByTestId('board-failed');
+  const empty = page.getByText('Nobody has posted a score yet. Be first.');
+  await expect(failed).toHaveText('Couldn’t load the board.');
+  // An unread board is not an empty one.
+  await expect(empty).toHaveCount(0);
+  // The deal is derived locally, so a failed read must not cost the hand.
+  await expect(page.getByRole('button', { name: 'Play the hand' })).toBeEnabled();
+
+  failing = false;
+  await page.getByRole('button', { name: 'Retry' }).click();
+  // Recovered into a real answer: rows, or an honestly empty board. Which one
+  // depends on whether an earlier test already posted to today's deal.
+  await expect(empty.or(page.locator('main ol > li').first())).toBeVisible();
+  await expect(failed).toHaveCount(0);
+});
+
 test('the weekly deals are their own boards', async ({ page }) => {
   await page.goto('/#daily');
   const tabs = page.getByRole('navigation', { name: 'Deal Board' }).getByRole('button');

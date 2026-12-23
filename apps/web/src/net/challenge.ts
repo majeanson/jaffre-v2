@@ -49,7 +49,8 @@ export interface ChallengeBoard {
   readonly streak?: { readonly current: number; readonly best: number };
 }
 
-/** Today's daily board, or a named challenge's. Null when offline / no server. */
+/** Today's daily board, or a named challenge's. Null when the read failed
+ * (offline, no server, an error answer), never for a board with no rows. */
 export async function fetchBoard(challengeId?: string): Promise<ChallengeBoard | null> {
   const path =
     challengeId === undefined
@@ -77,6 +78,11 @@ export type SubmitResult =
  * Submit a finished run. The server re-plays the log and decides the score;
  * `accepted: false` means a run was already recorded for this challenge (one
  * attempt each), in which case the returned score is the stored one.
+ *
+ * Reason 'offline' means RETRYABLE: no verdict on the run itself, because the
+ * request never got through or the server failed (any 5xx). The caller keeps
+ * the log and may re-send it, which is safe because the server stores at most
+ * one run per player and challenge. A 4xx answer with a reason is definitive.
  */
 export async function submitRun(
   challengeId: string,
@@ -88,7 +94,7 @@ export async function submitRun(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ challengeId, actions }),
     });
-    if (res === null) return { ok: false, reason: 'offline' };
+    if (res === null || res.status >= 500) return { ok: false, reason: 'offline' };
     const body = (await res.json()) as {
       accepted?: boolean;
       score?: number;

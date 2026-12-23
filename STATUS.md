@@ -210,7 +210,9 @@ changed, and the rules that came out of it:
   refused once `started`, though `sit`/`start` already honored the
   between-games window. Yesterday's Deal Board let you play a full hand
   into a 409, and a network blip on submit destroyed the run AND the
-  streak (the log survives now; Retry re-sends the same hand).
+  streak (the log survives now; Retry re-sends the same hand). A server
+  error (5xx) on submit keeps the run the same way, and a board that fails to
+  load says so with its own Retry instead of claiming nobody has posted.
 - **The only errors a player ever saw at the felt were the untranslated
   ones.** `noticeCodes.ts` localized lobby/chat/music codes and none of the
   five ENGINE codes, so a French player got raw English naming "seat 2" at
