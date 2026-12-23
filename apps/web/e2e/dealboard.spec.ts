@@ -232,3 +232,50 @@ test('the weekly deals are their own boards', async ({ page }) => {
   await expect(tabs.first()).not.toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('button', { name: 'Play the hand' })).toBeEnabled();
 });
+
+for (const { locale, nav, today, yesterday, week, link } of [
+  {
+    locale: 'en-US',
+    nav: 'Deal Board',
+    today: 'Today’s board',
+    yesterday: 'Yesterday’s board',
+    week: 'This week’s board',
+    link: 'See yesterday’s board →',
+  },
+  {
+    locale: 'fr-CA',
+    nav: 'Tableau des donnes',
+    today: 'Le tableau du jour',
+    yesterday: 'Le tableau d’hier',
+    week: 'Le tableau de la semaine',
+    link: 'Voir le tableau d’hier →',
+  },
+]) {
+  test(`the standings heading names the board it shows (${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    await page.goto('/#daily');
+    const tabs = page.getByRole('navigation', { name: nav }).getByRole('button');
+    // Exact: the page title is a heading too, and it also says "board".
+    const heading = (name: string) => page.getByRole('heading', { name, exact: true });
+    const seeYesterday = page.getByRole('button', { name: link, exact: true });
+    await expect(heading(today)).toBeVisible();
+
+    await seeYesterday.click();
+    await expect(heading(yesterday)).toBeVisible();
+    await expect(heading(today)).toHaveCount(0);
+    // Already there, so the link would be a dead tap.
+    await expect(seeYesterday).toHaveCount(0);
+
+    // The first tab is the way back to today.
+    await tabs.first().click();
+    await expect(heading(today)).toBeVisible();
+    await expect(seeYesterday).toBeVisible();
+
+    await tabs.nth(1).click();
+    await expect(heading(week)).toBeVisible();
+    await expect(heading(today)).toHaveCount(0);
+    await expect(seeYesterday).toHaveCount(0);
+    await context.close();
+  });
+}

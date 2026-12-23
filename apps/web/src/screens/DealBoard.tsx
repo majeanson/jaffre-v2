@@ -34,7 +34,10 @@ const T: Record<
     blurb: string;
     play: string;
     replayed: string;
+    /** The standings heading, one per kind of deal the section can show. */
     board: string;
+    boardYesterday: string;
+    boardWeek: string;
     empty: string;
     /** The read failed, so we don't know who posted. Never `empty`, which
      * claims nobody did. */
@@ -86,6 +89,8 @@ const T: Record<
     play: 'Play the hand',
     replayed: 'You’ve already played this one.',
     board: 'Today’s board',
+    boardYesterday: 'Yesterday’s board',
+    boardWeek: 'This week’s board',
     empty: 'Nobody has posted a score yet. Be first.',
     boardFailed: 'Couldn’t load the board.',
     you: (rank) => `You’re #${String(rank)}`,
@@ -121,6 +126,8 @@ const T: Record<
     play: 'Joue la main',
     replayed: 'Tu as déjà joué celle-là.',
     board: 'Le tableau du jour',
+    boardYesterday: 'Le tableau d’hier',
+    boardWeek: 'Le tableau de la semaine',
     empty: 'Personne n’a encore inscrit de pointage. Sois le premier.',
     boardFailed: 'Impossible de charger le tableau.',
     you: (rank) => `Tu es #${String(rank)}`,
@@ -345,6 +352,9 @@ export function DealBoard({
   const alreadyPlayed = board?.you != null;
   const open = challengeIsOpen(deal, now);
   const weekly = weeklyChallenge(now);
+  const isToday = deal.id === dailyChallenge(now).id;
+  const boardHeading =
+    deal.cadence === 'weekly' ? t.boardWeek : isToday ? t.board : t.boardYesterday;
   const start = (): void => {
     startChallenge(deal);
     setOutcome(null);
@@ -570,7 +580,7 @@ export function DealBoard({
 
         <section className="flex flex-col gap-2">
           <h2 className="font-arcade-display text-[0.9em] uppercase tracking-wide text-(--color-ap-muted)">
-            {t.board}
+            {boardHeading}
           </h2>
           {/* Same streak the result card names, surfaced here too — the
               browse screen is where a returning player actually SEES it,
@@ -657,14 +667,12 @@ export function DealBoard({
           {/* Yesterday is a LINK, not a fifth tab: challengeIsOpen is false for
               a closed deal, so it can only be read, and the tab row is for
               deals you can still play. Missing a day stops meaning the result
-              is gone. */}
-          {deal.cadence === 'daily' && (
+              is gone. Only today's daily offers it: from yesterday it would go
+              nowhere, and the first tab is already the way back. */}
+          {isToday && (
             <button
               type="button"
-              onClick={() => {
-                const prev = dailyChallenge(now - 86_400_000);
-                if (prev.id !== deal.id) setDeal(prev);
-              }}
+              onClick={() => setDeal(dailyChallenge(now - 86_400_000))}
               className="self-start font-arcade-ui text-[0.8em] text-(--color-ap-muted) underline decoration-dotted underline-offset-2 hover:text-(--color-ap-text)"
             >
               {t.yesterday}
