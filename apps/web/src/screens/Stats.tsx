@@ -86,6 +86,7 @@ const T: Record<
     regularShare: (withGames: number, vsGames: number) => string;
     headToHead: (name: string) => string;
     showMore: string;
+    showMoreFailed: string;
     spectated: (n: number) => string;
   }
 > = {
@@ -138,6 +139,7 @@ const T: Record<
     regularShare: (withGames, vsGames) => `${String(withGames)} with · ${String(vsGames)} against`,
     headToHead: (name) => `Head to head with ${name}`,
     showMore: 'Show more',
+    showMoreFailed: "Couldn't load more games. Try again.",
     spectated: (n) => `Games watched to the end: ${String(n)}`,
   },
   fr: {
@@ -198,6 +200,7 @@ const T: Record<
     regularShare: (withGames, vsGames) => `${String(withGames)} avec · ${String(vsGames)} contre`,
     headToHead: (name) => `Face à face avec ${name}`,
     showMore: 'Voir plus',
+    showMoreFailed: 'Impossible de charger plus de parties. Réessaie.',
     spectated: (n) => `Parties regardées jusqu’à la fin : ${String(n)}`,
   },
 };
@@ -557,6 +560,9 @@ export function Stats({
   // that self-corrects the moment a page comes back short.
   const [hasMore, setHasMore] = useState((demoGames?.length ?? 0) >= HISTORY_PAGE_SIZE);
   const [loadingMore, setLoadingMore] = useState(false);
+  // Kept apart from `hasMore`: a failed read says nothing about where the list
+  // ends, so the button stays and tapping it retries the same page.
+  const [moreFailed, setMoreFailed] = useState(false);
 
   useEffect(() => {
     if (demoStats !== undefined || demoLoading) return;
@@ -588,12 +594,13 @@ export function Stats({
       return;
     }
     setLoadingMore(true);
+    setMoreFailed(false);
     try {
       const more = await fetchHistoryPage(oldest);
       setGames((g) => [...(g ?? []), ...more]);
       setHasMore(more.length >= HISTORY_PAGE_SIZE);
     } catch {
-      setHasMore(false);
+      setMoreFailed(true);
     } finally {
       setLoadingMore(false);
     }
@@ -823,14 +830,26 @@ export function Stats({
                       <GameRow key={g.id} game={g} />
                     ))}
                     {hasMore && (
-                      <button
-                        type="button"
-                        onClick={() => void loadMore()}
-                        disabled={loadingMore}
-                        className="mt-1 cursor-pointer self-center rounded-(--radius-ap-control) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) px-4 py-1.5 font-arcade-display text-[0.75em] uppercase tracking-wide text-(--color-ap-text) shadow-(--shadow-ap-sm) transition-colors hover:bg-(--color-ap-panel-hover) disabled:cursor-default disabled:opacity-60"
-                      >
-                        {t.showMore}
-                      </button>
+                      <div className="mt-1 flex flex-col items-center">
+                        <button
+                          type="button"
+                          onClick={() => void loadMore()}
+                          disabled={loadingMore}
+                          className="cursor-pointer rounded-(--radius-ap-control) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) px-4 py-1.5 font-arcade-display text-[0.75em] uppercase tracking-wide text-(--color-ap-text) shadow-(--shadow-ap-sm) transition-colors hover:bg-(--color-ap-panel-hover) disabled:cursor-default disabled:opacity-60"
+                        >
+                          {t.showMore}
+                        </button>
+                        {/* Mounted with the button so screen readers hear the
+                            line arrive. The margin lives on the text, so the
+                            empty region takes no space. */}
+                        <div role="status">
+                          {moreFailed && (
+                            <p className="mt-2 text-center text-[0.85em] text-(--color-ap-muted)">
+                              {t.showMoreFailed}
+                            </p>
+                          )}
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}

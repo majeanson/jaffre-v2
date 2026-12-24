@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+import type { HistoryGame, Stats } from '../src/net/history.js';
+
+/** Mirrors HISTORY_PAGE_SIZE in src/net/history.ts, which can't be imported
+ * for its value here: that module reads localStorage as it loads. */
+const HISTORY_PAGE_SIZE = 20;
 
 /**
  * "Your record" (Phase 1, workstream B): the #stats route works against the
@@ -199,4 +204,82 @@ test('a player with no games at all sees no mastery panel', async ({ browser }) 
   await expect(page.getByText('No games yet')).toBeVisible();
   await expect(page.getByTestId('mastery-panel')).toHaveCount(0);
   await context.close();
+});
+
+test('Show more survives a failed page, and tapping it again loads the older games', async ({
+  page,
+}) => {
+  // Newest first, one minute apart: the last row's finishedAt is the cursor.
+  const game = (i: number): HistoryGame => ({
+    id: `game-${String(i)}`,
+    roomCode: 'ABCD',
+    finishedAt: 1_760_000_000_000 - i * 60_000,
+    winnerTeam: 0,
+    scores: [41, 20],
+    yourSeat: 0,
+    players: [0, 1, 2, 3].map((seat) => ({ seat, name: `P${String(seat)}`, isBot: false })),
+  });
+  const firstPage = Array.from({ length: HISTORY_PAGE_SIZE }, (_, i) => game(i));
+  // A short second page, so the list then really ends.
+  const olderPage = [game(HISTORY_PAGE_SIZE), game(HISTORY_PAGE_SIZE + 1)];
+  const stats: Stats = {
+    games: 22,
+    wins: 22,
+    winRate: 1,
+    netPoints: 462,
+    bids: { attempted: 0, made: 0 },
+    sansAtout: { attempted: 0, made: 0 },
+    bestPartner: null,
+    nemesis: null,
+    streak: { current: 22, best: 22 },
+  };
+  await page.route(
+    (url) => url.pathname === '/api/stats',
+    (route) => route.fulfill({ json: stats }),
+  );
+  const cursors: string[] = [];
+  await page.route(
+    (url) => url.pathname === '/api/history',
+    async (route) => {
+      const before = new URL(route.request().url()).searchParams.get('before');
+      if (before === null) {
+        await route.fulfill({ json: { games: firstPage } });
+        return;
+      }
+      cursors.push(before);
+      if (cursors.length === 1) {
+        await route.fulfill({ status: 500, json: { error: 'Internal error' } });
+        return;
+      }
+      await route.fulfill({ json: { games: olderPage } });
+    },
+  );
+
+  await page.goto('/#stats');
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  const rows = page.locator('a[href^="#replay/game-"]');
+  const showMore = page.getByRole('button', { name: 'Show more' });
+  const failed = page.getByText("Couldn't load more games. Try again.");
+  // The live region is there, empty and flat, before anything goes wrong.
+  const status = showMore.locator('xpath=following-sibling::*[@role="status"]');
+  await expect(rows).toHaveCount(HISTORY_PAGE_SIZE);
+  await expect(status).toHaveCount(1);
+  await expect(status).toBeEmpty();
+  expect(await status.evaluate((el) => el.getBoundingClientRect().height)).toBe(0);
+
+  await showMore.click();
+  await expect(failed).toBeVisible();
+  await expect(status).toHaveText("Couldn't load more games. Try again.");
+  await expect(showMore).toBeVisible();
+  await expect(showMore).toBeEnabled();
+  await expect(rows).toHaveCount(HISTORY_PAGE_SIZE);
+
+  await showMore.click();
+  await expect(rows).toHaveCount(HISTORY_PAGE_SIZE + olderPage.length);
+  await expect(failed).toHaveCount(0);
+  // A short page is a real end of the list, so now the button goes.
+  await expect(showMore).toHaveCount(0);
+  // The retry asked for the very page that failed.
+  const cursor = String(firstPage[firstPage.length - 1]?.finishedAt);
+  expect(cursors).toEqual([cursor, cursor]);
 });
