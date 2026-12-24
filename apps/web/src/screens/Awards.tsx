@@ -53,6 +53,10 @@ const T: Record<
     moveRight: (name: string) => string;
     reset: string;
     emptyShelf: string;
+    /** The read failed, so we don't know what was earned. Never `emptyShelf`,
+     * which claims nothing was. */
+    loadFailed: string;
+    retry: string;
     arrangeHint: string;
   }
 > = {
@@ -70,6 +74,8 @@ const T: Record<
     moveRight: (name) => `Move ${name} right`,
     reset: 'Reset order',
     emptyShelf: 'Nothing on the shelf yet — win something and it lands here.',
+    loadFailed: 'Couldn’t load your awards.',
+    retry: 'Retry',
     arrangeHint: 'Put your best piece where people look first.',
   },
   fr: {
@@ -86,6 +92,8 @@ const T: Record<
     moveRight: (name) => `Déplacer ${name} vers la droite`,
     reset: 'Ordre d’origine',
     emptyShelf: 'Encore rien sur la tablette — gagne quelque chose et ça va atterrir ici.',
+    loadFailed: 'Impossible de charger tes récompenses.',
+    retry: 'Réessayer',
     arrangeHint: 'Mets ta plus belle pièce là où le monde regarde en premier.',
   },
 };
@@ -157,22 +165,30 @@ export function Awards({ onLeave, demoStats, demoEarned, demoArranging }: Awards
   const [earned, setEarned] = useState<ReadonlySet<string> | null>(
     demoEarned !== undefined ? new Set(demoEarned) : null,
   );
+  // Kept apart from an empty `earned`: a failed read says nothing about what
+  // this player has won.
+  const [failed, setFailed] = useState(false);
+  // Bumped by Retry. It re-runs the read effect rather than fetching on its
+  // own, so a retry sits behind the same `live` guard.
+  const [readAttempt, setReadAttempt] = useState(0);
   const [order, setOrder] = useState<readonly string[] | null>(() => getProfile().awardOrder);
   const [arranging, setArranging] = useState(demoArranging ?? false);
 
   useEffect(() => {
     if (demoStats !== undefined) return;
     let live = true;
+    setFailed(false);
+    // Non-blocking: without stats only the progress bars are missing.
     fetchStats()
       .then((s) => live && setStats(s))
       .catch(() => live && setStats(null));
     fetchAwards()
       .then((a) => live && setEarned(new Set(a.map((x) => x.id))))
-      .catch(() => live && setEarned(new Set()));
+      .catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
-  }, [demoStats]);
+  }, [demoStats, readAttempt]);
 
   const earnedIds = useMemo(
     () => (earned === null ? [] : AWARDS.filter((a) => earned.has(a.id)).map((a) => a.id)),
@@ -200,7 +216,18 @@ export function Awards({ onLeave, demoStats, demoEarned, demoArranging }: Awards
 
         <MetaNav current="awards" />
 
-        {earned === null ? (
+        {failed ? (
+          <ShellNote className="flex flex-col items-center gap-2">
+            <p data-testid="awards-failed">{t.loadFailed}</p>
+            <button
+              type="button"
+              onClick={() => setReadAttempt((n) => n + 1)}
+              className="font-arcade-ui text-[0.8em] text-(--color-ap-muted) underline decoration-dotted underline-offset-2 hover:text-(--color-ap-text)"
+            >
+              {t.retry}
+            </button>
+          </ShellNote>
+        ) : earned === null ? (
           <ShellNote>
             <PixelWave label={t.dealing} />
           </ShellNote>

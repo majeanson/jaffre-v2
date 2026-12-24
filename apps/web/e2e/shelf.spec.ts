@@ -74,3 +74,50 @@ test('a brand-new player reaches a real, empty Awards screen', async ({ browser 
   );
   await context.close();
 });
+
+test('awards that fail to load say so, and Retry reads them again', async ({ page }) => {
+  let failing = true;
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // Matched on the exact path, so /api/awards/grant is never caught.
+  await page.route(
+    (url) => url.pathname === '/api/awards',
+    async (route) => {
+      if (failing) {
+        await route.fulfill({ status: 500, json: { error: 'Internal error' } });
+        return;
+      }
+      await held;
+      await route.fulfill({ json: { awards: [{ id: 'first-win', grantedAt: 1 }] } });
+    },
+  );
+  // Stats stay down throughout: they only feed the progress bars, so they must
+  // not keep the trophies from showing once the awards read succeeds.
+  await page.route(
+    (url) => url.pathname === '/api/stats',
+    (route) => route.fulfill({ status: 500, json: { error: 'Internal error' } }),
+  );
+
+  await page.goto('/#awards');
+  const failed = page.getByTestId('awards-failed');
+  const shelf = page.getByRole('region', { name: 'Your shelf' });
+  await expect(failed).toHaveText('Couldn’t load your awards.');
+  // An unread shelf is not an empty one: no shelf, no count, no case.
+  await expect(page.getByText('Nothing on the shelf yet')).toHaveCount(0);
+  await expect(shelf).toHaveCount(0);
+  await expect(page.getByText(/\d+\/\d+ Earned/)).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Still in the case' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Awards' })).toBeVisible();
+
+  failing = false;
+  await page.getByRole('button', { name: 'Retry' }).click();
+  // The second answer is held back so the loading state can be seen.
+  await expect(page.getByText('Loading…')).toBeVisible();
+  await expect(failed).toHaveCount(0);
+  release();
+  await expect(shelf.locator('li')).toHaveCount(1);
+  await expect(page.getByText(/^1\/\d+ Earned$/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Still in the case' })).toBeVisible();
+});
