@@ -21,6 +21,7 @@ const T: Record<
   Lang,
   {
     recoverError: string;
+    unreachable: string;
     minting: string;
     wordsGetBack: string;
     copied: string;
@@ -34,6 +35,7 @@ const T: Record<
 > = {
   en: {
     recoverError: "That code didn't match — check the words and try again.",
+    unreachable: "Couldn't reach the server. Try again.",
     minting: 'Minting your words…',
     wordsGetBack: 'These words get your name and games back on a new phone.',
     copied: 'Copied',
@@ -46,6 +48,7 @@ const T: Record<
   },
   fr: {
     recoverError: 'Ce code ne correspond pas — vérifie les mots et réessaie.',
+    unreachable: 'Impossible de joindre le serveur. Réessaie.',
     minting: 'Création de tes mots…',
     wordsGetBack: 'Ces mots ramènent ton nom et tes parties sur un nouveau téléphone.',
     copied: 'Copié',
@@ -117,8 +120,8 @@ export function RecoveryCard({ stage }: RecoveryCardProps) {
     void recoverIdentity(trimmedCode, trimmedName === '' ? undefined : trimmedName).then(
       (result) => {
         setBusy(false);
-        if (result === null) {
-          setError(t.recoverError);
+        if (result === 'mismatch' || result === 'error') {
+          setError(result === 'mismatch' ? t.recoverError : t.unreachable);
           return;
         }
         setPlayerName(result.name);

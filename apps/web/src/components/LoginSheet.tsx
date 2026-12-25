@@ -54,6 +54,7 @@ const T: Record<
     restoring: string;
     restore: string;
     recoverError: string;
+    unreachable: string;
     logOut: string;
     logOutConfirm: string;
     logOutHint: string;
@@ -96,6 +97,7 @@ const T: Record<
     restoring: 'Restoring…',
     restore: 'Restore',
     recoverError: "That code didn't match — check the words and try again.",
+    unreachable: "Couldn't reach the server. Try again.",
     logOut: 'Log out',
     logOutConfirm: 'Log out for real?',
     logOutHint:
@@ -139,6 +141,7 @@ const T: Record<
     restoring: 'Restauration…',
     restore: 'Restaurer',
     recoverError: 'Ce code ne correspond pas — vérifie les mots et réessaie.',
+    unreachable: 'Impossible de joindre le serveur. Réessaie.',
     logOut: 'Se déconnecter',
     logOutConfirm: 'Se déconnecter pour vrai?',
     logOutHint:
@@ -241,7 +244,8 @@ export function LoginSheet({ onClose }: { readonly onClose: () => void }) {
     const result = await verifyEmailLogin(email.trim(), code.trim());
     setEmailBusy(false);
     if (result === 'wrong') setEmailError(t.wrong);
-    else if (result === 'expired' || result === null) {
+    else if (result === 'error') setEmailError(t.unreachable);
+    else if (result === 'expired') {
       setEmailError(t.expired);
       setEmailStage('email');
       setCode('');
@@ -260,8 +264,8 @@ export function LoginSheet({ onClose }: { readonly onClose: () => void }) {
     const name = wordsName.trim();
     void recoverIdentity(trimmed, name === '' ? undefined : name).then((result) => {
       setWordsBusy(false);
-      if (result === null) {
-        setWordsError(t.recoverError);
+      if (result === 'mismatch' || result === 'error') {
+        setWordsError(result === 'mismatch' ? t.recoverError : t.unreachable);
         return;
       }
       setPlayerName(result.name);

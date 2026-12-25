@@ -203,15 +203,21 @@ export function getRecoveryCode(): string | null {
 }
 
 /** Exchange a recovery code (+ optional new name) for a token bound to the
- * uid that minted it, replacing whatever identity is currently cached. */
-export async function recoverIdentity(code: string, name?: string): Promise<StoredToken | null> {
+ * uid that minted it, replacing whatever identity is currently cached.
+ * 'mismatch' = the server looked and said no (404 unknown, 400 not a code);
+ * 'error' = we never got a verdict, so the words must not be blamed. */
+export async function recoverIdentity(
+  code: string,
+  name?: string,
+): Promise<StoredToken | 'mismatch' | 'error'> {
   try {
     const res = await fetch('/api/auth/recover', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(name !== undefined ? { code, name } : { code }),
     });
-    if (!res.ok) return null;
+    if (res.status === 404 || res.status === 400) return 'mismatch';
+    if (!res.ok) return 'error';
     const data = (await res.json()) as {
       userId: string;
       name: string;
@@ -225,7 +231,7 @@ export async function recoverIdentity(code: string, name?: string): Promise<Stor
     applyProfileCosmetics(profile);
     return stored;
   } catch {
-    return null;
+    return 'error';
   }
 }
 
@@ -346,12 +352,13 @@ function storeLogin(data: LoginResponse): StoredToken {
 /**
  * Exchange the emailed code for a session. Sends the current Bearer so an
  * unlinked address LINKS to this guest (progress carries over). 'wrong' =
- * mistyped digits (retryable), 'expired' = request a fresh code.
+ * mistyped digits (retryable), 'expired' = request a fresh code, 'error' = no
+ * verdict from the server (network, 5xx): the same code may still be good.
  */
 export async function verifyEmailLogin(
   email: string,
   code: string,
-): Promise<StoredToken | 'wrong' | 'expired' | null> {
+): Promise<StoredToken | 'wrong' | 'expired' | 'error'> {
   try {
     const bearer = read()?.token;
     const res = await fetch('/api/auth/email/verify', {
@@ -364,10 +371,10 @@ export async function verifyEmailLogin(
     });
     if (res.status === 401) return 'wrong';
     if (res.status === 404) return 'expired';
-    if (!res.ok) return null;
+    if (!res.ok) return 'error';
     return storeLogin((await res.json()) as LoginResponse);
   } catch {
-    return null;
+    return 'error';
   }
 }
 

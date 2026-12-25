@@ -192,3 +192,36 @@ test('a wrong code shows the error and keeps the current identity', async ({ bro
 
   await context.close();
 });
+
+test('a failed code check keeps the digits; only a 404 says the code expired', async ({ page }) => {
+  // Every email route is stubbed: no real address is ever sent a code.
+  await page.route('**/api/auth/methods', (route) =>
+    route.fulfill({ json: { email: true, google: false } }),
+  );
+  await page.route('**/api/auth/email/start', (route) => route.fulfill({ json: { sent: true } }));
+  let verifies = 0;
+  await page.route('**/api/auth/email/verify', (route) => {
+    verifies += 1;
+    return route.fulfill({ status: verifies === 1 ? 500 : 404, json: { error: 'stubbed' } });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByPlaceholder('you@example.com').fill('player@example.com');
+  await page.getByRole('button', { name: 'Send me a code' }).click();
+  const digits = page.getByPlaceholder('6-digit code');
+  await digits.fill('123456');
+  const confirm = page.getByRole('button', { name: 'Confirm' });
+  await confirm.click();
+
+  // The server never gave a verdict: same step, same digits, same button.
+  await expect(page.getByRole('alert')).toHaveText("Couldn't reach the server. Try again.");
+  await expect(digits).toHaveValue('123456');
+  await expect(confirm).toBeEnabled();
+
+  // Tapping again retries, and a real 404 does send them for a new code.
+  await confirm.click();
+  await expect(page.getByRole('alert')).toContainText('Code expired');
+  await expect(page.getByPlaceholder('you@example.com')).toBeVisible();
+  expect(verifies).toBe(2);
+});
