@@ -3,6 +3,7 @@ import { PixelWave, useLang, type Lang } from '@jaffre/ui';
 import { GHOST_BTN_SM, GHOST_BTN_SM_DARK } from '../components/buttonStyles.js';
 import { formatGameDate } from '../components/GameRow.js';
 import { buildFrames, type ReplayFrame } from '../replay/buildFrames.js';
+import { moveCaption } from '../replay/moveCaption.js';
 import { fetchReplay, type ReplayData } from '../net/history.js';
 import { useGameStore } from '../state/gameStore.js';
 import { setHelpLevel, showsCoach, useHelpLevel } from '../help/helpLevel.js';
@@ -123,13 +124,14 @@ function injectFrame(frame: ReplayFrame, viewer: Viewer, seq: number, roster: Ro
 }
 
 /** The frame index at the start of each round: frame 0 (the deal) plus every
- * frame whose action was a `continue` (buildFrames' label for it is "New
- * round"). Feeds the round-jump buttons — the simplest "markers vs prev/next
- * buttons" choice that still reads at a glance on a 40rem bar. */
+ * frame whose action was a `continue`. Reads the structured move, never the
+ * caption, which changes with the language. Feeds the round-jump buttons — the
+ * simplest "markers vs prev/next buttons" choice that still reads at a glance
+ * on a 40rem bar. */
 function roundStarts(frames: readonly ReplayFrame[]): readonly number[] {
   const starts: number[] = [];
-  frames.forEach((f, i) => {
-    if (i === 0 || f.label === 'New round') starts.push(i);
+  frames.forEach(({ move }, i) => {
+    if (i === 0 || (move.kind === 'action' && move.action.type === 'continue')) starts.push(i);
   });
   return starts;
 }
@@ -275,7 +277,9 @@ export function Replay({ gameId, demo, onLeave }: ReplayProps) {
     data.scores !== undefined
       ? `${t.room(data.roomCode)} · ${formatGameDate(data.finishedAt, lang)} · ${String(data.scores[0])}–${String(data.scores[1])}`
       : null;
-  const label = frames[clamped]?.label ?? '';
+  const move = frames[clamped]?.move;
+  const names = roster.seats.map((s, i) => s?.name ?? t.fallbackPlayer(i + 1));
+  const label = move === undefined ? '' : moveCaption(move, names, lang);
 
   return (
     <>
@@ -305,7 +309,12 @@ export function Replay({ gameId, demo, onLeave }: ReplayProps) {
                 {header}
               </span>
             )}
-            <span data-testid="replay-label" className="ml-auto shrink-0 truncate text-right">
+            {/* The header gives way first; the cap makes a long player name
+                ellipsize here instead of pushing the bar wider on a phone. */}
+            <span
+              data-testid="replay-label"
+              className="ml-auto max-w-[70%] shrink-0 truncate text-right"
+            >
               {label}
             </span>
           </div>

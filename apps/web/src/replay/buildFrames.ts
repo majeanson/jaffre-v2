@@ -2,29 +2,27 @@ import { applyAction, createGame, viewFor } from '@jaffre/engine';
 import type { Action, RoundSummary, SeatView, Viewer } from '@jaffre/engine';
 
 /**
+ * What produced a frame, as data: the wording (language, player names) belongs
+ * to the screen — see moveCaption.ts. `actionNumber` is 1-based.
+ */
+export type ReplayMove =
+  | { readonly kind: 'deal' }
+  | { readonly kind: 'action'; readonly action: Action }
+  | { readonly kind: 'corrupt'; readonly actionNumber: number };
+
+/**
  * One rendered frame of a replay: the redacted view for the chosen seat, the
- * round summaries accrued so far (so the recap populates at game_over), and a
- * short human label for the control bar.
+ * round summaries accrued so far (so the recap populates at game_over), and
+ * the move that led here, for the control bar's caption.
  */
 export interface ReplayFrame {
   readonly view: SeatView;
   readonly summaries: readonly RoundSummary[];
-  readonly label: string;
+  readonly move: ReplayMove;
 }
 
 /** A pathological log guard — real games are a few hundred actions. */
 const MAX_ACTIONS = 10_000;
-
-function labelFor(action: Action): string {
-  if (action.type === 'continue') return 'New round';
-  const seat = `Seat ${String(action.seat + 1)}`;
-  if (action.type === 'place_bid') {
-    return action.choice.kind === 'pass'
-      ? `${seat} passes`
-      : `${seat} bids ${String(action.choice.value)}${action.choice.sansAtout ? ' SA' : ''}`;
-  }
-  return `${seat} plays ${action.card.suit} ${String(action.card.value)}`;
-}
 
 /**
  * Fold the action log over a fresh game, snapshotting the view after every
@@ -42,7 +40,9 @@ export function buildFrames(
   }
   let state = createGame(seed);
   const summaries: RoundSummary[] = [];
-  const frames: ReplayFrame[] = [{ view: viewFor(state, viewer), summaries: [], label: 'Deal' }];
+  const frames: ReplayFrame[] = [
+    { view: viewFor(state, viewer), summaries: [], move: { kind: 'deal' } },
+  ];
   for (let i = 0; i < actions.length; i++) {
     const action = actions[i];
     if (action === undefined) break;
@@ -51,7 +51,7 @@ export function buildFrames(
       frames.push({
         view: viewFor(state, viewer),
         summaries: [...summaries],
-        label: `Corrupt log at action ${String(i + 1)}`,
+        move: { kind: 'corrupt', actionNumber: i + 1 },
       });
       break;
     }
@@ -68,7 +68,7 @@ export function buildFrames(
     frames.push({
       view: completedTrick === null ? view : { ...view, currentTrick: completedTrick },
       summaries: [...summaries],
-      label: labelFor(action),
+      move: { kind: 'action', action },
     });
   }
   return frames;

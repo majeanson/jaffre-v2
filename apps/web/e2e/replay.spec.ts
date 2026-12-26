@@ -42,7 +42,7 @@ test('replay header, per-frame label, round jump, keyboard and speed controls', 
   await expect(page.getByTestId('replay-header')).toContainText('Room salon');
   await expect(page.getByTestId('replay-header')).toHaveText(/\d+–\d+$/);
 
-  // E2: the label sits near the counter — frame 0 is always buildFrames.ts's "Deal".
+  // E2: the label sits near the counter — frame 0 is always moveCaption.ts's "Deal".
   await expect(page.getByTestId('replay-label')).toHaveText('Deal');
 
   // Round jump: next lands on the next "New round" frame, previous returns to the deal.
@@ -70,6 +70,58 @@ test('replay header, per-frame label, round jump, keyboard and speed controls', 
   await expect(speedBtn).toHaveText('2×');
   await speedBtn.click();
   await expect(speedBtn).toHaveText('1×');
+});
+
+test('the caption is French and round jumps still work in French', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('jaffre-lang', 'fr'));
+  await page.goto('/#scenes/replay');
+  const label = page.getByTestId('replay-label');
+  await expect(label).toHaveText('Distribution');
+
+  // The first move is always a bid, by a named player rather than a seat number.
+  await page.getByRole('button', { name: 'Image suivante' }).click();
+  await expect(label).toHaveText(/^(?!Siège|Joueur).+ (passe|mise \d+( sans atout)?)$/);
+
+  await page.getByRole('button', { name: 'Ronde suivante' }).click();
+  await expect(label).toHaveText('Nouvelle ronde');
+  await page.getByRole('button', { name: 'Ronde précédente' }).click();
+  await expect(label).toHaveText('Distribution');
+});
+
+test('a long name truncates in the caption without widening the bar on a phone', async ({
+  page,
+}) => {
+  // 20 wide characters: the longest name the app accepts, at its widest.
+  const name = 'W'.repeat(20);
+  await page.route('**/api/replay/long-name', (route) =>
+    route.fulfill({
+      json: {
+        seed: 1,
+        actions: [
+          { type: 'place_bid', seat: 1, choice: { kind: 'bid', value: 8, sansAtout: true } },
+        ],
+        players: [{ seat: 1, name, isBot: false }],
+        roomCode: 'salon',
+        finishedAt: 1_752_000_000_000,
+        scores: [41, 33],
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/#replay/long-name');
+  const controls = page.getByTestId('replay-controls');
+  const label = page.getByTestId('replay-label');
+  await expect(label).toHaveText('Deal');
+  const before = await controls.boundingBox();
+
+  await page.getByRole('button', { name: 'Next frame' }).click();
+  await expect(label).toHaveText(`${name} bids 8 sans atout`);
+  expect((await controls.boundingBox())?.width).toBe(before?.width);
+  const fit = await label.evaluate((el) => ({
+    ellipsized: el.scrollWidth > el.clientWidth,
+    rowOverflow: (el.parentElement?.scrollWidth ?? 0) - (el.parentElement?.clientWidth ?? 0),
+  }));
+  expect(fit).toEqual({ ellipsized: true, rowOverflow: 0 });
 });
 
 test('the Coach toggle is reachable straight from the replay control bar', async ({ page }) => {
