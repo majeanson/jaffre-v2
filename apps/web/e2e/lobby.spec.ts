@@ -160,3 +160,62 @@ test('the same account in a second browser is ONE player — the room resumes it
   await contextA.close();
   await contextC.close();
 });
+
+const EMPTY = 'No open tables right now. Quick Play starts one for you.';
+const UNREACHABLE = "Couldn't reach the server. Trying again…";
+
+test('an unreachable server is not shown as an empty lobby, and the list recovers by itself', async ({
+  page,
+}) => {
+  let down = true;
+  await page.routeWebSocket('**/api/rooms/ws', (ws) => {
+    if (down) void ws.close();
+    else ws.connectToServer();
+  });
+  await page.route('**/api/rooms', (route) => (down ? route.abort() : route.continue()));
+
+  await page.goto('/#lobby');
+  const badge = page.getByRole('status').filter({ hasText: /Live list|Reconnecting…/ });
+  await expect(page.getByText(UNREACHABLE)).toBeVisible();
+  await expect(page.getByText(EMPTY)).toHaveCount(0);
+  await expect(badge).toHaveText('Reconnecting…');
+  await expect(page.getByRole('button', { name: 'Quick Play' })).toBeEnabled();
+
+  // A reload would lose this marker: the recovery has to be the watcher's own.
+  await page.evaluate(() => document.body.setAttribute('data-no-reload', 'yes'));
+  down = false;
+  await expect(badge).toHaveText('Live list');
+  await expect(page.getByText(UNREACHABLE)).toHaveCount(0);
+  await expect(page.locator('body')).toHaveAttribute('data-no-reload', 'yes');
+});
+
+test('a dropped feed keeps the loaded list and marks it as reconnecting', async ({ page }) => {
+  let down = false;
+  let drop: () => void = () => undefined;
+  const rooms = [{ code: 'keep-me', host: 'Alice', players: 1, capacity: 4, phase: 'waiting' }];
+  await page.routeWebSocket('**/api/rooms/ws', (ws) => {
+    if (down) {
+      void ws.close();
+      return;
+    }
+    drop = () => void ws.close();
+    ws.send(JSON.stringify({ rooms }));
+  });
+  await page.route('**/api/rooms', (route) => route.abort());
+
+  await page.goto('/#lobby');
+  const badge = page.getByRole('status').filter({ hasText: /Live list|Reconnecting…/ });
+  const card = page.getByRole('listitem').filter({ hasText: 'keep-me' });
+  await expect(card).toBeVisible();
+  await expect(badge).toHaveText('Live list');
+
+  down = true;
+  drop();
+  await expect(badge).toHaveText('Reconnecting…');
+  await expect(card).toBeVisible();
+  await expect(page.getByText(UNREACHABLE)).toHaveCount(0);
+
+  down = false;
+  await expect(badge).toHaveText('Live list');
+  await expect(card).toBeVisible();
+});

@@ -157,14 +157,15 @@ export interface PublicRoom {
   readonly phase: 'waiting' | 'playing';
 }
 
-/** The browsable list of open public tables. Empty on error / lobby off. */
-export async function fetchPublicRooms(): Promise<readonly PublicRoom[]> {
+/** The browsable list of open public tables. Null when the read failed — a
+ * failure is not an empty lobby (a server without one answers 200 and []). */
+export async function fetchPublicRooms(): Promise<readonly PublicRoom[] | null> {
   try {
     const res = await fetch('/api/rooms');
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     return ((await res.json()) as { rooms: readonly PublicRoom[] }).rooms;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -178,14 +179,23 @@ const WATCH_RETRY_MS = 3_000;
  * full list on connect and again whenever it actually changes, so the lobby
  * screen never polls. Reconnects quietly while mounted; if the socket can't
  * be had at all (lobby off, old server), it falls back to one plain fetch so
- * the screen still settles. Returns an unsubscribe.
+ * the screen still settles. `onRooms` gets each list as it lands, or null when
+ * the feed is down: any list shown so far is stale until the next one arrives.
+ * Returns an unsubscribe.
  */
-export function watchPublicRooms(onRooms: (rooms: readonly PublicRoom[]) => void): () => void {
+export function watchPublicRooms(
+  onRooms: (rooms: readonly PublicRoom[] | null) => void,
+): () => void {
   let disposed = false;
   let ws: WebSocket | null = null;
   let pingTimer: ReturnType<typeof setInterval> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let everConnected = false;
+
+  // A slow read can outlive the retry that finally connects: once the socket
+  // has spoken, its list is the newer one and the read's answer is dropped.
+  const readOnce = () =>
+    void fetchPublicRooms().then((r) => !disposed && !everConnected && onRooms(r));
 
   const connect = () => {
     if (disposed) return;
@@ -193,7 +203,7 @@ export function watchPublicRooms(onRooms: (rooms: readonly PublicRoom[]) => void
     try {
       ws = new WebSocket(`${proto}//${location.host}/api/rooms/ws`);
     } catch {
-      void fetchPublicRooms().then((r) => !disposed && onRooms(r));
+      readOnce();
       return;
     }
     ws.onmessage = (e) => {
@@ -217,7 +227,8 @@ export function watchPublicRooms(onRooms: (rooms: readonly PublicRoom[]) => void
       if (disposed) return;
       // Never got a list over the socket → the feed may not exist here; give
       // the screen a settled answer, then still retry (the server may return).
-      if (!everConnected) void fetchPublicRooms().then((r) => !disposed && onRooms(r));
+      if (everConnected) onRooms(null);
+      else readOnce();
       retryTimer = setTimeout(connect, WATCH_RETRY_MS);
     };
   };

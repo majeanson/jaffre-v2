@@ -19,6 +19,8 @@ const T: Record<
     empty: string;
     quickPlay: string;
     live: string;
+    reconnecting: string;
+    unreachable: string;
     join: string;
     watch: string;
     watchHint: string;
@@ -36,6 +38,8 @@ const T: Record<
     empty: 'No open tables right now. Quick Play starts one for you.',
     quickPlay: 'Quick Play',
     live: 'Live list',
+    reconnecting: 'Reconnecting…',
+    unreachable: "Couldn't reach the server. Trying again…",
     join: 'Join',
     watch: 'Watch',
     watchHint: 'Game in progress — join as a spectator',
@@ -52,6 +56,8 @@ const T: Record<
     empty: 'Aucune table ouverte. Partie rapide en crée une pour toi.',
     quickPlay: 'Partie rapide',
     live: 'Liste en direct',
+    reconnecting: 'Reconnexion…',
+    unreachable: 'Impossible de joindre le serveur. On réessaie…',
     join: 'Joindre',
     watch: 'Regarder',
     watchHint: 'Partie en cours — regarde en spectateur',
@@ -74,10 +80,15 @@ const SHELL_NOTE =
 export function PublicLobby({ onLeave, onJoin, demoRooms }: PublicLobbyProps) {
   const t = T[useLang()];
   const [rooms, setRooms] = useState<readonly PublicRoom[] | null>(demoRooms ?? null);
+  const [feedDown, setFeedDown] = useState(false);
 
   useEffect(() => {
     if (demoRooms !== undefined) return;
-    return watchPublicRooms(setRooms);
+    return watchPublicRooms((next) => {
+      setFeedDown(next === null);
+      // A drop never wipes a loaded list: it stays up, marked as reconnecting.
+      if (next !== null) setRooms(next);
+    });
   }, [demoRooms]);
 
   return (
@@ -92,18 +103,27 @@ export function PublicLobby({ onLeave, onJoin, demoRooms }: PublicLobbyProps) {
           </Cta>
         </header>
 
-        {/* Live badge — the list updates itself; there's nothing to refresh. */}
-        <p className="flex items-center gap-2 font-arcade-ui text-[0.8em] text-(--color-ap-muted)">
+        {/* Live badge — the list updates itself; there's nothing to refresh.
+            Always mounted, and it holds only the feed's state, so a drop or a
+            recovery is announced and an ordinary list update is not. */}
+        <p
+          role="status"
+          className="flex items-center gap-2 font-arcade-ui text-[0.8em] text-(--color-ap-muted)"
+        >
           <span
             aria-hidden
-            className="inline-block size-2 shrink-0 animate-pulse rounded-full bg-(--color-suit-green)"
+            className={`inline-block size-2 shrink-0 rounded-full ${
+              feedDown ? 'bg-(--color-ap-muted)' : 'animate-pulse bg-(--color-suit-green)'
+            }`}
           />
-          {t.live}
+          {feedDown ? t.reconnecting : t.live}
         </p>
 
         {/* Empty-state copy points at Quick Play, so it must render ABOVE the
             button it references — the pointer precedes the CTA. */}
-        {rooms === null ? (
+        {rooms === null && feedDown ? (
+          <p className={SHELL_NOTE}>{t.unreachable}</p>
+        ) : rooms === null ? (
           <div className={SHELL_NOTE}>
             <PixelWave label={t.loading} />
           </div>
