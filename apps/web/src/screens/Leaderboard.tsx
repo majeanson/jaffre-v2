@@ -25,6 +25,7 @@ const T: Record<
     home: string;
     loading: string;
     error: string;
+    retry: string;
     empty: string;
     you: string;
     games: (n: number) => string;
@@ -43,7 +44,8 @@ const T: Record<
     title: 'Leaderboard',
     home: 'Home',
     loading: 'Loading…',
-    error: "Couldn't load the leaderboard. Try again shortly.",
+    error: "Couldn't load the leaderboard.",
+    retry: 'Retry',
     empty: 'No ranked players yet. Play 10 online games to join the ladder.',
     you: 'You',
     games: (n) => `${String(n)} games`,
@@ -60,7 +62,8 @@ const T: Record<
     title: 'Classement',
     home: 'Accueil',
     loading: 'Chargement…',
-    error: 'Impossible de charger le classement. Réessaie bientôt.',
+    error: 'Impossible de charger le classement.',
+    retry: 'Réessayer',
     empty: 'Aucun joueur classé. Joue 10 parties en ligne pour entrer au classement.',
     you: 'Toi',
     games: (n) => `${String(n)} parties`,
@@ -95,6 +98,10 @@ export function Leaderboard({ onLeave, demo, demoMonth }: LeaderboardProps) {
   const [period, setPeriod] = useState<'all' | 'month'>(demoMonth !== undefined ? 'month' : 'all');
   const [month, setMonth] = useState<MonthlyLeaderboard | null>(demoMonth ?? null);
   const [monthError, setMonthError] = useState(false);
+  // Bumped by each board's own Retry. They re-run the read effects rather than
+  // fetching on their own, so a retry sits behind the same `live` guard.
+  const [boardAttempt, setBoardAttempt] = useState(0);
+  const [monthAttempt, setMonthAttempt] = useState(0);
   // undefined = the current month. Set by the "Last month →" link, which only
   // ever flips ONE month back — see monthKeyOffset above.
   const [monthKey, setMonthKey] = useState<string | undefined>(undefined);
@@ -102,13 +109,14 @@ export function Leaderboard({ onLeave, demo, demoMonth }: LeaderboardProps) {
   useEffect(() => {
     if (demo !== undefined) return;
     let live = true;
+    setError(false);
     fetchLeaderboard()
       .then((b) => live && setBoard(b))
       .catch(() => live && setError(true));
     return () => {
       live = false;
     };
-  }, [demo]);
+  }, [demo, boardAttempt]);
 
   // Fetched lazily: most visits only ever look at one of the two boards, and
   // the monthly query is a GROUP BY over the month's games. Re-fires whenever
@@ -116,13 +124,16 @@ export function Leaderboard({ onLeave, demo, demoMonth }: LeaderboardProps) {
   useEffect(() => {
     if (demo !== undefined || period !== 'month' || month !== null) return;
     let live = true;
+    // Coming back to the tab after a failure is a new load too: without this
+    // the old error stays up over the board that load brings.
+    setMonthError(false);
     fetchMonthlyLeaderboard(monthKey)
       .then((m) => live && setMonth(m))
       .catch(() => live && setMonthError(true));
     return () => {
       live = false;
     };
-  }, [demo, period, month, monthKey]);
+  }, [demo, period, month, monthKey, monthAttempt]);
 
   const meId = board?.you?.id ?? null;
   const topHasYou = meId !== null && (board?.top.some((r) => r.id === meId) ?? false);
@@ -193,7 +204,11 @@ export function Leaderboard({ onLeave, demo, demoMonth }: LeaderboardProps) {
 
         {period === 'month' ? (
           monthError ? (
-            <ShellNote>{t.error}</ShellNote>
+            <LoadFailed
+              message={t.error}
+              retryLabel={t.retry}
+              onRetry={() => setMonthAttempt((n) => n + 1)}
+            />
           ) : month === null ? (
             <ShellNote>
               <PixelWave label={t.loading} />
@@ -238,7 +253,11 @@ export function Leaderboard({ onLeave, demo, demoMonth }: LeaderboardProps) {
             </>
           )
         ) : error ? (
-          <ShellNote>{t.error}</ShellNote>
+          <LoadFailed
+            message={t.error}
+            retryLabel={t.retry}
+            onRetry={() => setBoardAttempt((n) => n + 1)}
+          />
         ) : board === null ? (
           <ShellNote>
             <PixelWave label={t.loading} />
@@ -279,6 +298,31 @@ export function Leaderboard({ onLeave, demo, demoMonth }: LeaderboardProps) {
         )}
       </div>
     </main>
+  );
+}
+
+/** A board that failed to load, with its way back — same look as the Deal
+ * Board's and Awards' own. */
+function LoadFailed({
+  message,
+  retryLabel,
+  onRetry,
+}: {
+  readonly message: string;
+  readonly retryLabel: string;
+  readonly onRetry: () => void;
+}) {
+  return (
+    <ShellNote className="flex flex-col items-center gap-2">
+      <p data-testid="leaderboard-failed">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="font-arcade-ui text-[0.8em] text-(--color-ap-muted) underline decoration-dotted underline-offset-2 hover:text-(--color-ap-text)"
+      >
+        {retryLabel}
+      </button>
+    </ShellNote>
   );
 }
 

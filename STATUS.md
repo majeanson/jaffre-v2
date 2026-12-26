@@ -213,8 +213,9 @@ changed, and the rules that came out of it:
   streak (the log survives now; Retry re-sends the same hand). A server
   error (5xx) on submit keeps the run the same way, and a board that fails to
   load says so with its own Retry instead of claiming nobody has posted.
-  Awards does the same instead of showing an empty shelf, and the record's
-  Show more stays put with a try-again line when a page fails to load.
+  Awards does the same instead of showing an empty shelf, both Leaderboard
+  tabs retry in place (an old error no longer covers a loaded board), and the
+  record's Show more stays put with a try-again line when a page fails to load.
 - **The only errors a player ever saw at the felt were the untranslated
   ones.** `noticeCodes.ts` localized lobby/chat/music codes and none of the
   five ENGINE codes, so a French player got raw English naming "seat 2" at
