@@ -23,7 +23,6 @@ const T: Record<
   Lang,
   {
     login: string;
-    close: string;
     optional: string;
     linked: string;
     linkedTo: (what: string) => string;
@@ -31,7 +30,6 @@ const T: Record<
     done: string;
     google: string;
     googleHint: string;
-    emailTitle: string;
     emailHint: string;
     emailPlaceholder: string;
     sendCode: string;
@@ -63,7 +61,6 @@ const T: Record<
 > = {
   en: {
     login: 'Log in',
-    close: 'Close login',
     optional:
       "Optional — you're already playing as a guest. Logging in just keeps your name, stats and card skins on any device.",
     linked: 'Linked',
@@ -72,7 +69,6 @@ const T: Record<
     done: 'Done',
     google: 'Continue with Google',
     googleHint: 'One tap with your Google account — no password.',
-    emailTitle: 'Use my email',
     emailHint: "We email you a 6-digit code — type it back here. That's it, no password.",
     emailPlaceholder: 'you@example.com',
     sendCode: 'Send me a code',
@@ -106,7 +102,6 @@ const T: Record<
   },
   fr: {
     login: 'Connexion',
-    close: 'Fermer la connexion',
     optional:
       'Facultatif — tu joues déjà comme invité. Te connecter sert juste à garder ton nom, tes stats et tes habillages sur tous tes appareils.',
     linked: 'Lié',
@@ -115,7 +110,6 @@ const T: Record<
     done: 'Terminé',
     google: 'Continuer avec Google',
     googleHint: 'Un seul geste avec ton compte Google — pas de mot de passe.',
-    emailTitle: 'Utiliser mon courriel',
     emailHint:
       "On t'envoie un code à 6 chiffres par courriel — tape-le ici. C'est tout, pas de mot de passe.",
     emailPlaceholder: 'toi@exemple.com',

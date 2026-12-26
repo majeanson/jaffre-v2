@@ -143,16 +143,6 @@ export function IconQuestion() {
   );
 }
 
-/** Coach: four-point sparkle. */
-export function IconSparkle() {
-  return (
-    <Svg>
-      <path d="M12 3.5l1.8 5.4 5.4 1.8-5.4 1.8L12 18l-1.8-5.5-5.4-1.8 5.4-1.8z" />
-      <path d="M18.5 16.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" />
-    </Svg>
-  );
-}
-
 /** Log: bulleted list. */
 export function IconList() {
   return (
@@ -203,16 +193,6 @@ export function IconPalette() {
   );
 }
 
-/** Language: a globe with meridians. */
-export function IconGlobe() {
-  return (
-    <Svg>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
-    </Svg>
-  );
-}
-
 /** Last trick: a clock face with a counter-clockwise "look back" arrow. */
 export function IconHistory() {
   return (
@@ -241,16 +221,6 @@ export function IconUser({ linked = false }: { linked?: boolean }) {
           <path d="M5 20a7 7 0 0 1 14 0" />
         </>
       )}
-    </Svg>
-  );
-}
-
-/** Voice / microphone: a capsule on a stand. */
-export function IconMic() {
-  return (
-    <Svg>
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" />
     </Svg>
   );
 }

@@ -19,7 +19,6 @@ const T: Record<
     introBody: string;
     play: string;
     watch: string;
-    back: string;
   }
 > = {
   en: {
@@ -32,7 +31,6 @@ const T: Record<
       'This is a real position from a real game, rewound to the top of the trick. Play it out and see how you do — nothing here touches your record.',
     play: 'Play it out',
     watch: 'Just show me',
-    back: '← Back',
   },
   fr: {
     title: 'Essaie cette main',
@@ -44,7 +42,6 @@ const T: Record<
       'C’est une vraie position d’une vraie partie, reculée au début de la levée. Joue-la et vois ce que ça donne — rien ici ne touche à ton record.',
     play: 'Joue-la',
     watch: 'Montre-moi ça',
-    back: '← Retour',
   },
 };
 

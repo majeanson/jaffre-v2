@@ -16,7 +16,6 @@ const T: Record<
     scanOrRead: string;
     roomLink: string;
     copy: string;
-    copied: string;
     autoCopied: string;
     done: string;
   }
@@ -31,7 +30,6 @@ const T: Record<
     scanOrRead: 'Scan the code, or read the words out loud.',
     roomLink: 'Room link',
     copy: 'Copy',
-    copied: 'Copied',
     autoCopied: 'Link copied — just paste it to a friend.',
     done: 'Done',
   },
@@ -45,7 +43,6 @@ const T: Record<
     scanOrRead: 'Scanne le code, ou lis les mots à voix haute.',
     roomLink: 'Lien du salon',
     copy: 'Copier',
-    copied: 'Copié',
     autoCopied: 'Lien copié — colle-le à un ami.',
     done: 'Terminé',
   },

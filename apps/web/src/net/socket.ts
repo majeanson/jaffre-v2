@@ -182,11 +182,6 @@ function userId(): string {
 export { playerName, setPlayerName } from './playerName.js';
 import { playerName } from './playerName.js';
 
-/** The most recent room this browser joined — lets Home offer a resume link. */
-export function lastRoom(): string | null {
-  return localStorage.getItem('jaffre-last-room');
-}
-
 /** Consecutive failed reconnect attempts since the last successful `open()` —
  * `ConnectionBanner` reads this to decide when "still retrying" has gone on
  * long enough to offer a way out, rather than trusting it forever. */
@@ -199,7 +194,6 @@ export function connect(roomCode: string): void {
   closedByUs = false;
   pending = [];
   room = roomCode;
-  localStorage.setItem('jaffre-last-room', roomCode);
   void open();
 }
 

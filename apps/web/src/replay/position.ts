@@ -102,12 +102,6 @@ export function trickStartIndex(
   return trickStart;
 }
 
-/** Whose turn it is at a position — the natural seat to hand a "check" link
- * to, since it is the seat facing the decision. */
-export function seatToPlayAt(state: GameState): Seat {
-  return state.turn;
-}
-
 /**
  * Hand a position to someone. Uses the native share sheet where there is one
  * (phones, where this is actually used), and falls back to the clipboard.
