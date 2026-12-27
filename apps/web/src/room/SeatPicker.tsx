@@ -36,7 +36,6 @@ const T: Record<
   Lang,
   {
     seatLabel: (n: number) => string;
-    you: string;
     host: string;
     cycleBot: string;
     moveHere: string;
@@ -50,7 +49,6 @@ const T: Record<
 > = {
   en: {
     seatLabel: (n) => `Seat ${String(n)}`,
-    you: 'You',
     host: 'Host',
     cycleBot: 'Tap to change bot difficulty',
     moveHere: 'Move here',
@@ -63,7 +61,6 @@ const T: Record<
   },
   fr: {
     seatLabel: (n) => `Siège ${String(n)}`,
-    you: 'Toi',
     host: 'Hôte',
     cycleBot: 'Touche pour changer la difficulté du bot',
     // Short forms: the FR seat buttons ran ~2× the EN width and wrapped the

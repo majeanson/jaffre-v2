@@ -9,8 +9,6 @@ export const HELP_T: Record<
     help: string;
     level: Record<HelpLevel, string>;
     levelHint: Record<HelpLevel, string>;
-    hideTips: string;
-    knowRules: string;
     tipsOff: string;
   }
 > = {
@@ -22,8 +20,6 @@ export const HELP_T: Record<
       coach: 'Move suggestions only.',
       off: 'Nothing. You know the game.',
     },
-    hideTips: 'Hide tips',
-    knowRules: 'I know the rules',
     tipsOff: 'Tips off',
   },
   fr: {
@@ -34,8 +30,6 @@ export const HELP_T: Record<
       coach: 'Seulement les suggestions de coups.',
       off: 'Rien. Tu connais le jeu.',
     },
-    hideTips: 'Cacher les conseils',
-    knowRules: 'Je connais les règles',
     tipsOff: 'Conseils fermés',
   },
 };

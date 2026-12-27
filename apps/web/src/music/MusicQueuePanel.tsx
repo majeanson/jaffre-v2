@@ -12,7 +12,6 @@ const T: Record<
     placeholder: string;
     inputLabel: string;
     add: string;
-    nowPlaying: string;
     upNext: string;
     addedByLabel: string;
     adding: string;
@@ -27,7 +26,6 @@ const T: Record<
     placeholder: 'Paste a YouTube link…',
     inputLabel: 'YouTube link',
     add: 'Add',
-    nowPlaying: 'Now playing',
     upNext: 'Up next',
     addedByLabel: 'Added by',
     adding: 'Adding…',
@@ -41,7 +39,6 @@ const T: Record<
     placeholder: 'Colle un lien YouTube…',
     inputLabel: 'Lien YouTube',
     add: 'Ajouter',
-    nowPlaying: 'En lecture',
     upNext: 'À suivre',
     // "Ajoutée" agrees with "cette chanson" (feminine, implicit subject).
     addedByLabel: 'Ajoutée par',
