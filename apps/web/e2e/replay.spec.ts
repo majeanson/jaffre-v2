@@ -25,6 +25,85 @@ test('replay viewer steps through frames', async ({ page }) => {
   await expect(counter).toHaveText(/ \/ \d+$/);
 });
 
+test('a replay that cannot be reached says so, and Retry reads it again', async ({ page }) => {
+  // French is the longer copy, on the narrowest phone.
+  await page.addInitScript(() => localStorage.setItem('jaffre-lang', 'fr'));
+  await page.setViewportSize({ width: 360, height: 740 });
+  let failing = true;
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const asked: string[] = [];
+  await page.route('**/api/replay/*', async (route) => {
+    asked.push(new URL(route.request().url()).pathname);
+    if (failing) {
+      await route.fulfill({ status: 500, json: { error: 'Internal error' } });
+      return;
+    }
+    await held;
+    await route.fulfill({ json: { seed: 1, actions: [] } });
+  });
+
+  await page.goto('/#replay/good-game');
+  const unreachable = page.getByText('Impossible de joindre le serveur.');
+  await expect(unreachable).toBeVisible();
+  await expect(page.getByText('Impossible de charger cette reprise.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '← Retour' })).toBeVisible();
+
+  failing = false;
+  await page.getByRole('button', { name: 'Réessayer' }).click();
+  // The second answer is held back so the loading state can be seen.
+  await expect(page.getByText('Chargement de la reprise…')).toBeVisible();
+  await expect(unreachable).toHaveCount(0);
+  release();
+  await expect(page.getByTestId('replay-frame')).toHaveText('1 / 1');
+  expect(new Set(asked)).toEqual(new Set(['/api/replay/good-game']));
+});
+
+test('a replay of a game that is gone offers no Retry', async ({ page }) => {
+  await page.route('**/api/replay/*', (route) =>
+    route.fulfill({ status: 404, json: { error: 'Unknown game' } }),
+  );
+  await page.goto('/#replay/no-such-game');
+  await expect(page.getByText('This replay could not be loaded.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '← Back' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+});
+
+test('another replay link starts clean, whatever the last one left behind', async ({ page }) => {
+  let releaseSlow = (): void => undefined;
+  const slow = new Promise<void>((resolve) => {
+    releaseSlow = resolve;
+  });
+  await page.route('**/api/replay/*', async (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').pop();
+    if (id === 'down') return route.fulfill({ status: 500, json: { error: 'Internal error' } });
+    if (id === 'slow') {
+      await slow;
+      return route.fulfill({ status: 404, json: { error: 'Unknown game' } });
+    }
+    return route.fulfill({ json: { seed: 1, actions: [] } });
+  });
+  const open = (id: string) => page.evaluate((h) => (location.hash = h), `#replay/${id}`);
+
+  await page.goto('/#replay/down');
+  await expect(page.getByText("Couldn't reach the server.")).toBeVisible();
+  // The old failure goes with the old game.
+  await open('slow');
+  await expect(page.getByText('Loading replay…')).toBeVisible();
+  await expect(page.getByText("Couldn't reach the server.")).toHaveCount(0);
+
+  await open('good');
+  await expect(page.getByTestId('replay-frame')).toHaveText('1 / 1');
+  // The game we left answers late: its 404 must not cover this one.
+  const late = page.waitForResponse('**/api/replay/slow');
+  releaseSlow();
+  await late;
+  await expect(page.getByText('This replay could not be loaded.')).toHaveCount(0);
+  await expect(page.getByTestId('replay-frame')).toHaveText('1 / 1');
+});
+
 /**
  * Wave 2c: the compact header (E1), the per-frame label (E2), round jump
  * (E2), keyboard stepping/play-pause (E2), the speed toggle (E2) and the

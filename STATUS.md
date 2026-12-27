@@ -217,6 +217,8 @@ changed, and the rules that came out of it:
   Collection warns that some unlocks may look locked, both Leaderboard
   tabs retry in place (an old error no longer covers a loaded board), and the
   record's Show more stays put with a try-again line when a page fails to load.
+  A shared hand or replay link only says the game is gone on a real 404; any
+  other failure says the server can't be reached and offers Retry.
 - **The only errors a player ever saw at the felt were the untranslated
   ones.** `noticeCodes.ts` localized lobby/chat/music codes and none of the
   five ENGINE codes, so a French player got raw English naming "seat 2" at

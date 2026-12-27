@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { PixelWave, useLang, type Lang } from '@jaffre/ui';
 import { GHOST_BTN_SM, GHOST_BTN_SM_DARK } from '../components/buttonStyles.js';
 import { formatGameDate } from '../components/GameRow.js';
+import { ShellNote } from '../components/ShellNote.js';
 import { buildFrames, type ReplayFrame } from '../replay/buildFrames.js';
 import { moveCaption } from '../replay/moveCaption.js';
-import { fetchReplay, type ReplayData } from '../net/history.js';
+import { fetchReplay, UnknownGameError, type ReplayData } from '../net/history.js';
 import { useGameStore } from '../state/gameStore.js';
 import { setHelpLevel, showsCoach, useHelpLevel } from '../help/helpLevel.js';
 import { paced } from '../table/pacePref.js';
@@ -18,6 +19,8 @@ const T: Record<
   {
     fallbackPlayer: (n: number) => string;
     failed: string;
+    unreachable: string;
+    retry: string;
     back: string;
     loading: string;
     prev: string;
@@ -40,6 +43,8 @@ const T: Record<
   en: {
     fallbackPlayer: (n) => `Player ${String(n)}`,
     failed: 'This replay could not be loaded.',
+    unreachable: "Couldn't reach the server.",
+    retry: 'Retry',
     back: '← Back',
     loading: 'Loading replay…',
     prev: 'Previous frame',
@@ -61,6 +66,8 @@ const T: Record<
   fr: {
     fallbackPlayer: (n) => `Joueur ${String(n)}`,
     failed: 'Impossible de charger cette reprise.',
+    unreachable: 'Impossible de joindre le serveur.',
+    retry: 'Réessayer',
     back: '← Retour',
     loading: 'Chargement de la reprise…',
     prev: 'Image précédente',
@@ -145,7 +152,12 @@ export function Replay({ gameId, demo, onLeave }: ReplayProps) {
   const lang = useLang();
   const t = T[lang];
   const [data, setData] = useState<ReplayData | null>(demo ?? null);
-  const [failed, setFailed] = useState(false);
+  // 'gone' is final. 'unreachable' says nothing about the game, so only that
+  // one offers Retry.
+  const [failure, setFailure] = useState<'gone' | 'unreachable' | null>(null);
+  // Bumped by Retry. It re-runs the read effect rather than fetching on its
+  // own, so a retry sits behind the same `live` guard.
+  const [readAttempt, setReadAttempt] = useState(0);
   // A Seat, not a Viewer: the selector only ever offers the four seats, and a
   // shared position has to name one (there is no "check this play" from the
   // spectator's chair).
@@ -164,13 +176,16 @@ export function Replay({ gameId, demo, onLeave }: ReplayProps) {
   useEffect(() => {
     if (demo !== undefined || gameId === null) return;
     let live = true;
+    setFailure(null);
     fetchReplay(gameId)
       .then((r) => live && setData(r))
-      .catch(() => live && setFailed(true));
+      .catch((e: unknown) => {
+        if (live) setFailure(e instanceof UnknownGameError ? 'gone' : 'unreachable');
+      });
     return () => {
       live = false;
     };
-  }, [gameId, demo]);
+  }, [gameId, demo, readAttempt]);
 
   const frames = useMemo<readonly ReplayFrame[]>(() => {
     if (data === null) return [];
@@ -246,11 +261,24 @@ export function Replay({ gameId, demo, onLeave }: ReplayProps) {
     setIdx(target);
   }
 
-  if (failed) {
+  if (failure !== null) {
     return (
       <main className="table-felt grid min-h-full place-items-center p-6 text-center">
         <div className="flex flex-col items-center gap-3">
-          <p className="font-arcade-ui text-(--color-ap-muted)">{t.failed}</p>
+          {failure === 'gone' ? (
+            <p className="font-arcade-ui text-(--color-ap-muted)">{t.failed}</p>
+          ) : (
+            <ShellNote className="flex flex-col items-center gap-2">
+              <p>{t.unreachable}</p>
+              <button
+                type="button"
+                onClick={() => setReadAttempt((n) => n + 1)}
+                className="font-arcade-ui text-[0.8em] text-(--color-ap-muted) underline decoration-dotted underline-offset-2 hover:text-(--color-ap-text)"
+              >
+                {t.retry}
+              </button>
+            </ShellNote>
+          )}
           <button type="button" onClick={onLeave} className={GHOST_BTN_SM}>
             {t.back}
           </button>

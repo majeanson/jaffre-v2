@@ -28,7 +28,7 @@ import {
 import { SWEEP_EVENT, currentSweep } from './sweeps.js';
 import { overrideFelt } from './felt.js';
 import { refreshFoil } from './foils.js';
-import { parsePositionHash, type HandPosition } from './replay/position.js';
+import { parsePositionHash, positionHash, type HandPosition } from './replay/position.js';
 import { reconcileCosmetics } from './cosmeticsBoot.js';
 import { BackToDads } from './components/BackToDads.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
@@ -570,11 +570,22 @@ function AppRoutes() {
     // Back to wherever the game was listed: the record, or the head-to-head
     // whose shared-games list you tapped it from.
     const back = /^#h2h\/[0-9a-f]{16}$/.test(previousHash) ? previousHash : '#stats';
-    content = <Replay gameId={route.gameId} onLeave={() => (location.hash = back)} />;
+    // Keyed on the game: another link opens fresh, never over the last game's
+    // frames or its failure.
+    content = (
+      <Replay key={route.gameId} gameId={route.gameId} onLeave={() => (location.hash = back)} />
+    );
   } else if (route.kind === 'dealboard') {
     content = <DealBoard onLeave={() => (location.hash = '')} />;
   } else if (route.kind === 'hand') {
-    content = <Hand position={route.position} onLeave={() => (location.hash = '')} />;
+    // Keyed on the position, for the same reason as the replay above.
+    content = (
+      <Hand
+        key={positionHash(route.position)}
+        position={route.position}
+        onLeave={() => (location.hash = '')}
+      />
+    );
   } else if (route.kind === 'room') {
     // A spectator arriving at a room already underway (viewer is not a seated
     // number) lands on the Visitor screen first — take over a bot's seat or

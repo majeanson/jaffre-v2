@@ -212,8 +212,14 @@ export function fetchHistoryPage(before: number): Promise<readonly HistoryGame[]
   return fetchHistoryPageUncached(before);
 }
 
+/** The server answered, and it has no such game. Kept apart from every other
+ * failure (5xx, no network): asking again cannot bring this one back. */
+export class UnknownGameError extends Error {}
+
+/** Rejects with `UnknownGameError` on a 404, any other error otherwise. */
 export async function fetchReplay(gameId: string): Promise<ReplayData> {
   const res = await fetch(`/api/replay/${encodeURIComponent(gameId)}`);
+  if (res.status === 404) throw new UnknownGameError(`replay ${gameId}`);
   if (!res.ok) throw new Error(`replay ${String(res.status)}`);
   return (await res.json()) as ReplayData;
 }
