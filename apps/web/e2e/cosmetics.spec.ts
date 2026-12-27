@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import type { Stats } from '../src/net/history.js';
 
 /**
  * Cosmetics (Collection gallery): Home links to it, equipping a free card skin
@@ -122,4 +123,120 @@ test('a locked skin shows its requirement and cannot be equipped', async ({ brow
   await expect(page.locator('html')).not.toHaveAttribute('data-card-skin', /.*/);
 
   await context.close();
+});
+
+/** Ten wins: enough to own Woodcut from the stats alone. */
+const TEN_WINS: Stats = {
+  games: 12,
+  wins: 10,
+  winRate: 10 / 12,
+  netPoints: 40,
+  bids: { attempted: 0, made: 0 },
+  sansAtout: { attempted: 0, made: 0 },
+  bestPartner: null,
+  nemesis: null,
+  streak: { current: 1, best: 2 },
+};
+
+/** Stage one read: a 500 while `failing`, `json` otherwise. Matched on the
+ * exact path, so /api/awards/grant is never caught. */
+async function stageRead(page: Page, path: string, json: unknown, failing: boolean) {
+  const read = { failing };
+  await page.route(
+    (url) => url.pathname === path,
+    (route) =>
+      read.failing
+        ? route.fulfill({ status: 500, json: { error: 'Internal error' } })
+        : route.fulfill({ json }),
+  );
+  return read;
+}
+
+const LOAD_FAILED = 'Couldn’t load your unlocks. Some may look locked.';
+
+test('unlocks that fail to load say so once, and Retry brings them back', async ({ page }) => {
+  const stats = await stageRead(page, '/api/stats', TEN_WINS, true);
+  const awards = await stageRead(page, '/api/awards', { awards: [] }, true);
+  await page.goto('/#collection');
+  const notice = page.getByTestId('collection-failed');
+  // Both reads are down, and there is still a single notice, in a live region.
+  await expect(notice).toHaveText(LOAD_FAILED);
+  await expect(page.getByRole('status').filter({ has: notice })).toHaveCount(1);
+
+  // The gallery stays usable: a free skin equips, an earned one waits locked.
+  const html = page.locator('html');
+  const woodcut = page.getByTestId('cosmetic-tile-woodcut');
+  await expect(woodcut).toHaveAttribute('aria-disabled', 'true');
+  await page.getByTestId('cosmetic-tile-classic-og').click();
+  await expect(html).toHaveAttribute('data-card-skin', 'classic-og');
+
+  // Still failing: the notice returns, and focus never fell off the page.
+  const retry = page.getByRole('button', { name: 'Retry' });
+  const again = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/stats');
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  await again;
+  await expect(notice).toBeVisible();
+  await expect(page.getByText(/^Level up on the Journey/)).toBeFocused();
+
+  stats.failing = false;
+  awards.failing = false;
+  await retry.click();
+  await expect(woodcut).toHaveAttribute('aria-disabled', 'false');
+  await expect(notice).toHaveCount(0);
+  // What was equipped while the reads were down is still on.
+  await expect(html).toHaveAttribute('data-card-skin', 'classic-og');
+});
+
+test('an awards-only failure keeps what the stats unlocked', async ({ page }) => {
+  await stageRead(page, '/api/stats', TEN_WINS, false);
+  const earned = { awards: [{ id: 'tutorial-complete', grantedAt: 1 }] };
+  const awards = await stageRead(page, '/api/awards', earned, true);
+  await page.goto('/#collection');
+  const notice = page.getByTestId('collection-failed');
+  await expect(notice).toHaveText(LOAD_FAILED);
+  const woodcut = page.getByTestId('cosmetic-tile-woodcut');
+  const og = page.getByTestId('cosmetic-tile-og');
+  await expect(woodcut).toHaveAttribute('aria-disabled', 'false');
+  await expect(og).toHaveAttribute('aria-disabled', 'true');
+
+  awards.failing = false;
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(og).toHaveAttribute('aria-disabled', 'false');
+  await expect(notice).toHaveCount(0);
+  await expect(woodcut).toHaveAttribute('aria-disabled', 'false');
+});
+
+test('the failed-unlocks notice fits a 360px phone, on the page and in the in-game sheet', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  // French is the longer copy.
+  await page.addInitScript(() => localStorage.setItem('jaffre-lang', 'fr'));
+  await stageRead(page, '/api/stats', TEN_WINS, true);
+
+  const expectFits = async () => {
+    const notice = page.getByTestId('collection-failed');
+    await expect(notice).toHaveText(
+      'Impossible de charger tes déblocages. Certains peuvent paraître verrouillés.',
+    );
+    for (const part of [notice, page.getByRole('button', { name: 'Réessayer' })]) {
+      const box = await part.boundingBox();
+      expect(box).not.toBeNull();
+      if (box === null) return;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(360);
+    }
+  };
+
+  await page.goto('/#collection');
+  await expectFits();
+
+  await page.goto('/#practice');
+  // At phone width the table's actions live behind the score bar.
+  await page.getByRole('button', { name: 'Détails du pointage' }).click();
+  await page.getByRole('button', { name: 'Options' }).click();
+  await page.getByTestId('options-drawer').getByRole('button', { name: 'Habillages' }).click();
+  await expect(page.getByRole('dialog', { name: 'Collection' })).toBeVisible();
+  await expectFits();
 });

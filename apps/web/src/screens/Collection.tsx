@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   Bonhomme,
   CardSkinProvider,
@@ -40,6 +40,7 @@ import { ownedFoilSkins } from '../foils.js';
 import { feedback } from '../audio/clicks.js';
 import { MetaHeader } from '../components/MetaHeader.js';
 import { MetaNav } from '../components/MetaNav.js';
+import { ShellNote } from '../components/ShellNote.js';
 import { Toast } from '../components/Toast.js';
 import { DEV_TOOLS_ENABLED } from '../dev/devMode.js';
 
@@ -75,6 +76,8 @@ const T: Record<
     paintFirst: string;
     equipped: (name: string) => string;
     foilBadge: string;
+    loadFailed: string;
+    retry: string;
   }
 > = {
   en: {
@@ -93,6 +96,8 @@ const T: Record<
     paintFirst: 'Paint your card first',
     equipped: (name) => `Equipped ${name}`,
     foilBadge: 'Foil',
+    loadFailed: 'Couldn’t load your unlocks. Some may look locked.',
+    retry: 'Retry',
   },
   fr: {
     title: 'Collection',
@@ -111,6 +116,8 @@ const T: Record<
     paintFirst: 'Peins ta carte d’abord',
     equipped: (name) => `Équipé : ${name}`,
     foilBadge: 'Foil',
+    loadFailed: 'Impossible de charger tes déblocages. Certains peuvent paraître verrouillés.',
+    retry: 'Réessayer',
   },
 };
 
@@ -558,6 +565,12 @@ export function Collection({ onLeave, leaveLabel, demoStats, focus }: Collection
   // foil rides the skin you already have), so this reads the raw award ids
   // directly rather than going through grantedRewardIds.
   const [foilSkins, setFoilSkins] = useState<ReadonlySet<string>>(new Set());
+  // Either read failing is enough: what it would have unlocked looks locked.
+  const [failed, setFailed] = useState(false);
+  // Bumped by Retry. It re-runs the read effect rather than fetching on its
+  // own, so a retry sits behind the same `live` guard.
+  const [readAttempt, setReadAttempt] = useState(0);
+  const blurbRef = useRef<HTMLParagraphElement>(null);
   const [showAll, setShowAll] = useState(DEV_UNLOCK_ALL);
   const [cardSkin, setCardSkin] = useState(currentCardSkin());
   const [theme, setTheme] = useState(currentTheme());
@@ -585,11 +598,12 @@ export function Collection({ onLeave, leaveLabel, demoStats, focus }: Collection
   useEffect(() => {
     if (demoStats !== undefined) return;
     let live = true;
+    setFailed(false);
+    // Each read keeps what it last loaded: a failure only raises the notice, so
+    // it never re-locks what the other read (or an earlier try) unlocked.
     fetchStats()
       .then((s) => live && setStats(s))
-      .catch(() => {
-        /* offline: everything stays free/locked, no progress bars */
-      });
+      .catch(() => live && setFailed(true));
     // Award-granted cosmetics (e.g. the tutorial's OG bonhomme) are owned even
     // without the matching stats — fold them into the owned set. Foil grants
     // ride the SAME earned-awards read (they're `foil:<skinId>` rows in the
@@ -601,13 +615,11 @@ export function Collection({ onLeave, leaveLabel, demoStats, focus }: Collection
         setRewards(grantedRewardIds(ids));
         setFoilSkins(ownedFoilSkins(ids));
       })
-      .catch(() => {
-        /* offline: no award-granted cosmetics or foils shown */
-      });
+      .catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
-  }, [demoStats]);
+  }, [demoStats, readAttempt]);
 
   const ownedCards = owned(CARD_SKINS, stats, showAll, rewards);
   const ownedThemes = owned(THEMES, stats, showAll, rewards);
@@ -623,6 +635,13 @@ export function Collection({ onLeave, leaveLabel, demoStats, focus }: Collection
   // pixel is free; painted unlocks by painting your card, og by the tutorial
   // award's reward grant — all resolved by the same owned() plumbing.
   const ownedBonhommes = owned(bonhommeCatalog, stats, showAll, rewards);
+
+  const retryReads = () => {
+    // The button goes away with the notice, which would drop keyboard focus on
+    // <body>. Park it on the line just above, so Tab carries on from here.
+    blurbRef.current?.focus({ preventScroll: true });
+    setReadAttempt((n) => n + 1);
+  };
 
   const chooseCardSkin = (id: string) => {
     applyCardSkin(id);
@@ -695,7 +714,13 @@ export function Collection({ onLeave, leaveLabel, demoStats, focus }: Collection
         {leaveLabel === undefined && <MetaNav current="collection" />}
 
         <div className="flex items-center justify-between gap-4">
-          <p className="font-arcade-ui text-[0.85em] text-(--color-ap-muted)">{t.blurb}</p>
+          <p
+            ref={blurbRef}
+            tabIndex={-1}
+            className="font-arcade-ui text-[0.85em] text-(--color-ap-muted)"
+          >
+            {t.blurb}
+          </p>
           {/* Dev-only escape hatch to preview locked cosmetics — gated like every
               other dev affordance (DEV_TOOLS_ENABLED: local `vite dev` or an
               automated run). A real prod player never sees this checkbox. */}
@@ -709,6 +734,23 @@ export function Collection({ onLeave, leaveLabel, demoStats, focus }: Collection
               />
               {t.showAll}
             </label>
+          )}
+        </div>
+
+        {/* Always mounted so a failure is announced when it arrives. While
+            empty it is out of flow, so the column's gap never counts it. */}
+        <div role="status" className="empty:absolute">
+          {failed && (
+            <ShellNote className="flex flex-col items-center gap-2">
+              <p data-testid="collection-failed">{t.loadFailed}</p>
+              <button
+                type="button"
+                onClick={retryReads}
+                className="font-arcade-ui text-[0.8em] text-(--color-ap-muted) underline decoration-dotted underline-offset-2 hover:text-(--color-ap-text)"
+              >
+                {t.retry}
+              </button>
+            </ShellNote>
           )}
         </div>
 
