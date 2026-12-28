@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AvatarChip, PixelWave, useLang, type Lang } from '@jaffre/ui';
 import { MetaHeader } from '../components/MetaHeader.js';
 import { MetaNav } from '../components/MetaNav.js';
@@ -25,6 +25,15 @@ export interface CornerProps {
   readonly demoStanding?: Leaderboard['you'];
 }
 
+/** One network read. Whether it answered is kept apart from what it answered:
+ * a null standing is a real "Unranked" only once the board has loaded. */
+type Read<V> =
+  | { readonly status: 'loading' }
+  | { readonly status: 'failed' }
+  | { readonly status: 'loaded'; readonly value: V };
+
+const LOADING = { status: 'loading' } as const;
+
 const T: Record<
   Lang,
   {
@@ -35,6 +44,12 @@ const T: Record<
     /** J1: same failure, but "try again shortly" is the wrong ask when the
      * browser itself has no connection to retry over. */
     offlineError: string;
+    /** The tiles are up but a read behind one of them failed. The tile itself
+     * says which, with `awardsFailed` / `rankFailed`. */
+    loadFailed: string;
+    awardsFailed: string;
+    rankFailed: string;
+    retry: string;
     level: (n: number) => string;
     maxLevel: string;
     xp: (into: number, span: number) => string;
@@ -64,6 +79,10 @@ const T: Record<
     dealing: 'Loading…',
     error: 'Your corner needs the online server. Try again shortly.',
     offlineError: "You're offline. Your corner needs the online server.",
+    loadFailed: 'Couldn’t load everything.',
+    awardsFailed: 'Couldn’t load your awards.',
+    rankFailed: 'Couldn’t load your rank.',
+    retry: 'Retry',
     level: (n) => `Level ${String(n)}`,
     maxLevel: 'Max level',
     xp: (into, span) => `${String(into)} / ${String(span)} XP to next level`,
@@ -91,6 +110,10 @@ const T: Record<
     dealing: 'Chargement…',
     error: 'Ton coin a besoin du serveur en ligne. Réessaie bientôt.',
     offlineError: 'T’es hors ligne. Ton coin a besoin du serveur en ligne.',
+    loadFailed: 'Impossible de tout charger.',
+    awardsFailed: 'Impossible de charger tes récompenses.',
+    rankFailed: 'Impossible de charger ton rang.',
+    retry: 'Réessayer',
     level: (n) => `Niveau ${String(n)}`,
     maxLevel: 'Niveau max',
     xp: (into, span) => `${String(into)} / ${String(span)} XP vers le prochain niveau`,
@@ -121,6 +144,12 @@ const MICRO_LABEL =
 const TILE_CLASS =
   'flex flex-col gap-[0.5em] rounded-(--radius-ap-panel) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) p-[1em] shadow-(--shadow-ap-sm) transition-colors duration-(--duration-flick) hover:bg-(--color-ap-panel-hover)';
 
+/** What a tile says while its read hasn't answered, or when it failed. Never
+ * the "not yet" copy, which claims something about the player. */
+function UnreadLine({ children }: { readonly children: string }) {
+  return <span className="font-arcade-ui text-[0.8em] text-(--color-ap-muted)">{children}</span>;
+}
+
 /**
  * "Your corner": the one full-screen sheet for everything that's yours. The
  * MetaNav strip on top is the subtab row (corner, journey, collection,
@@ -133,30 +162,66 @@ const TILE_CLASS =
 export function Corner({ onLeave, demoStats, demoAwards, demoStanding }: CornerProps) {
   const lang = useLang();
   const t = T[lang];
-  const [stats, setStats] = useState<Stats | null>(demoStats ?? null);
-  const [earned, setEarned] = useState<readonly EarnedAward[]>(demoAwards ?? []);
-  const [standing, setStanding] = useState<Leaderboard['you']>(demoStanding ?? null);
-  const [error, setError] = useState(false);
+  const [stats, setStats] = useState<Read<Stats>>(
+    demoStats === undefined ? LOADING : { status: 'loaded', value: demoStats },
+  );
+  const [awards, setAwards] = useState<Read<readonly EarnedAward[]>>(
+    demoStats === undefined ? LOADING : { status: 'loaded', value: demoAwards ?? [] },
+  );
+  const [standing, setStanding] = useState<Read<Leaderboard['you']>>(
+    demoStats === undefined ? LOADING : { status: 'loaded', value: demoStanding ?? null },
+  );
+  // Bumped by Retry. It re-runs the read effect rather than fetching on its
+  // own, so a retry sits behind the same `live` guard.
+  const [readAttempt, setReadAttempt] = useState(0);
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (demoStats !== undefined) return;
     let live = true;
-    fetchStats()
-      .then((s) => live && setStats(s))
-      .catch(() => live && setError(true));
-    fetchAwards()
-      .then((a) => live && setEarned(a))
-      .catch(() => live && setEarned([]));
-    // The board is 30s-cached and shared with the Leaderboard screen — an
-    // unranked player (or a failed read) simply shows the "not yet" tile.
-    fetchLeaderboard()
-      .then((b) => live && setStanding(b.you))
-      .catch(() => live && setStanding(null));
+    // Each read settles on its own, and one that has loaded is left alone: a
+    // Retry only re-reads what is missing, so it can't lose a good answer.
+    const load = <V,>(
+      current: Read<V>,
+      fetchIt: () => Promise<V>,
+      set: (next: Read<V>) => void,
+    ) => {
+      if (current.status === 'loaded') return;
+      set(LOADING);
+      fetchIt()
+        .then((value) => live && set({ status: 'loaded', value }))
+        .catch(() => live && set({ status: 'failed' }));
+    };
+    load(stats, fetchStats, setStats);
+    load(awards, fetchAwards, setAwards);
+    // The board is 30s-cached and shared with the Leaderboard screen. Only a
+    // board that loaded without you on it shows the "not yet" tile; a failed
+    // read says so instead.
+    load(standing, () => fetchLeaderboard().then((b) => b.you), setStanding);
     return () => {
       live = false;
     };
-  }, [demoStats]);
+    // The reads' own state is left out on purpose: it is only consulted when an
+    // attempt starts, and depending on it would restart every read as one lands.
+  }, [demoStats, readAttempt]);
 
+  const retryReads = () => {
+    // The button goes away with the notice, which would drop keyboard focus on
+    // <body>. Park it on the group just below, so Tab carries on into the tiles.
+    bodyRef.current?.focus({ preventScroll: true });
+    setReadAttempt((n) => n + 1);
+  };
+
+  // One notice for the screen. Without stats there are no tiles, so that
+  // failure speaks for all of them; while stats are pending the others wait.
+  const tileFailed = awards.status === 'failed' || standing.status === 'failed';
+  let failure: string | null = null;
+  if (stats.status === 'failed') failure = navigator.onLine ? t.error : t.offlineError;
+  else if (stats.status === 'loaded' && tileFailed) failure = t.loadFailed;
+
+  // Only a stand-in until the awards load: the tile checks `awardsStatus`
+  // before it says anything drawn from this list.
+  const earned = awards.status === 'loaded' ? awards.value : [];
   // Earned rows include ids the catalog doesn't carry — foil:<skin> grants
   // are real rows in user_awards but have no AWARDS entry (they're cosmetic
   // announcements, not the award shelf). Filter to catalog ids BEFORE picking
@@ -179,26 +244,45 @@ export function Corner({ onLeave, demoStats, demoAwards, demoStanding }: CornerP
 
         <MetaNav current="corner" />
 
-        {error ? (
-          <ShellNote>{navigator.onLine ? t.error : t.offlineError}</ShellNote>
-        ) : stats === null ? (
-          <ShellNote>
-            <PixelWave label={t.dealing} />
-          </ShellNote>
-        ) : (
-          <CornerTiles
-            lang={lang}
-            t={t}
-            stats={stats}
-            latestAward={latestAward}
-            skinLabel={skinLabel}
-            themeLabel={themeLabel}
-            standing={standing}
-            // Same catalog-only counting as `latest` above — a foil row must
-            // not count as "one fewer award left to earn".
-            lockedCount={Math.max(0, AWARDS.length - catalogued.length)}
-          />
-        )}
+        {/* Always mounted so a failure is announced when it arrives. While
+            empty it is out of flow, so the column's gap never counts it. */}
+        <div role="status" className="empty:absolute">
+          {failure !== null && (
+            <ShellNote className="flex flex-col items-center gap-2">
+              <p data-testid="corner-failed">{failure}</p>
+              <button
+                type="button"
+                onClick={retryReads}
+                className="font-arcade-ui text-[0.8em] text-(--color-ap-muted) underline decoration-dotted underline-offset-2 hover:text-(--color-ap-text)"
+              >
+                {t.retry}
+              </button>
+            </ShellNote>
+          )}
+        </div>
+
+        <div ref={bodyRef} role="group" aria-label={t.title} tabIndex={-1}>
+          {stats.status === 'loading' && (
+            <ShellNote>
+              <PixelWave label={t.dealing} />
+            </ShellNote>
+          )}
+          {stats.status === 'loaded' && (
+            <CornerTiles
+              lang={lang}
+              t={t}
+              stats={stats.value}
+              awardsStatus={awards.status}
+              latestAward={latestAward}
+              skinLabel={skinLabel}
+              themeLabel={themeLabel}
+              standing={standing}
+              // Same catalog-only counting as `latest` above — a foil row must
+              // not count as "one fewer award left to earn".
+              lockedCount={Math.max(0, AWARDS.length - catalogued.length)}
+            />
+          )}
+        </div>
       </div>
     </main>
   );
@@ -210,6 +294,7 @@ function CornerTiles({
   lang,
   t,
   stats,
+  awardsStatus,
   latestAward,
   skinLabel,
   themeLabel,
@@ -219,10 +304,12 @@ function CornerTiles({
   readonly lang: Lang;
   readonly t: (typeof T)['en'];
   readonly stats: Stats;
+  /** `latestAward` and `lockedCount` mean nothing until this is 'loaded'. */
+  readonly awardsStatus: Read<unknown>['status'];
   readonly latestAward: (typeof AWARDS)[number] | null;
   readonly skinLabel: string;
   readonly themeLabel: string;
-  readonly standing: Leaderboard['you'];
+  readonly standing: Read<Leaderboard['you']>;
   /** Awards still unearned — what the cold awards tile invites you towards. */
   readonly lockedCount: number;
 }) {
@@ -279,7 +366,9 @@ function CornerTiles({
   const awardsTile = (
     <a key="awards" href="#awards" className={TILE_CLASS}>
       <span className={MICRO_LABEL}>{cold ? t.awardsCase : t.latestAward}</span>
-      {latestAward === null ? (
+      {awardsStatus !== 'loaded' ? (
+        <UnreadLine>{awardsStatus === 'failed' ? t.awardsFailed : t.dealing}</UnreadLine>
+      ) : latestAward === null ? (
         // "No awards yet" states the obvious and invites nothing. The case is
         // full of them, each with a progress bar, one tap away — say THAT.
         <span className="font-arcade-ui text-[0.85em] text-(--color-ap-text)/75">
@@ -312,7 +401,9 @@ function CornerTiles({
   const leaderboardTile = (
     <a key="leaderboard" href="#leaderboard" className={`${TILE_CLASS} sm:col-span-2`}>
       <span className={MICRO_LABEL}>{t.rank}</span>
-      {standing === null ? (
+      {standing.status !== 'loaded' ? (
+        <UnreadLine>{standing.status === 'failed' ? t.rankFailed : t.dealing}</UnreadLine>
+      ) : standing.value === null ? (
         <>
           <span className="font-arcade-ui text-[0.85em] text-(--color-ap-text)/75">
             {t.unranked}
@@ -324,10 +415,10 @@ function CornerTiles({
       ) : (
         <span className="flex items-baseline gap-[0.6em]">
           <span className="font-arcade-display text-[1.6em] tabular-nums text-(--color-ap-gold)">
-            {t.rankAt(standing.rank)}
+            {t.rankAt(standing.value.rank)}
           </span>
           <span className="font-arcade-ui text-[0.8em] tabular-nums text-(--color-ap-muted)">
-            {standing.rating}
+            {standing.value.rating}
           </span>
         </span>
       )}

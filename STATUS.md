@@ -214,6 +214,7 @@ changed, and the rules that came out of it:
   error (5xx) on submit keeps the run the same way, and a board that fails to
   load says so with its own Retry instead of claiming nobody has posted.
   Awards does the same instead of showing an empty shelf, the
+  Corner no longer reads "Unranked" or awardless over a failed read, the
   Collection warns that some unlocks may look locked, both Leaderboard
   tabs retry in place (an old error no longer covers a loaded board), and the
   record's Show more stays put with a try-again line when a page fails to load.
