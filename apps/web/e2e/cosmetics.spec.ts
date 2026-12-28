@@ -42,13 +42,17 @@ test('the OG deck renders real painted card-face images', async ({ page }) => {
   await page.goto('/#scenes/og-deck');
   await expect(page.locator('[role="option"][data-playable="true"]').first()).toBeVisible();
   // The face is a real PNG from the old deck — assert one actually decoded
-  // (naturalWidth > 0 catches a broken path / missing asset).
+  // (naturalWidth > 0 catches a broken path / missing asset). Polled, because
+  // visible is not loaded: on a cold server the PNG can still be in flight.
   const img = page.locator('img[src*="/og-cards/"]').first();
   await expect(img).toBeVisible();
-  const loaded = await img.evaluate(
-    (el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0,
-  );
-  expect(loaded).toBe(true);
+  await expect
+    .poll(() =>
+      img.evaluate(
+        (el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0,
+      ),
+    )
+    .toBe(true);
 });
 
 test('equipping a felt applies it independently of the theme, and persists', async ({ page }) => {
