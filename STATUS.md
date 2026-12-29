@@ -221,7 +221,7 @@ changed, and the rules that came out of it:
   A shared hand or replay link only says the game is gone on a real 404; any
   other failure says the server can't be reached and offers Retry.
   The player card at the table does the same: a failed read is no longer
-  "No games yet" or "Not on the leaderboard yet."
+  "No games yet" or "Not on the leaderboard yet." So do the record, its games list, head-to-head and the Journey.
 - **The only errors a player ever saw at the felt were the untranslated
   ones.** `noticeCodes.ts` localized lobby/chat/music codes and none of the
   five ENGINE codes, so a French player got raw English naming "seat 2" at

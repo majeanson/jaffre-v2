@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AvatarChip, PixelWave, StatPanel, useLang, type Lang } from '@jaffre/ui';
 import { fetchHeadToHead, type HeadToHead as H2H, type SharedGame } from '../net/history.js';
 import { AWARDS } from '../awards.js';
 import { formatGameDate, GameRow, yourScore } from '../components/GameRow.js';
+import { LoadFailed } from '../components/LoadFailed.js';
 import { MetaHeader } from '../components/MetaHeader.js';
 import { ShellNote } from '../components/ShellNote.js';
 
@@ -37,7 +38,8 @@ const T: Record<
     title: string;
     back: string;
     dealing: string;
-    error: string;
+    unreachable: string;
+    retry: string;
     unknown: string;
     unknownBody: string;
     together: string;
@@ -61,7 +63,8 @@ const T: Record<
     title: 'Head to head',
     back: 'Your record',
     dealing: 'Dealing…',
-    error: 'This needs the online server. Play a room game and it will show up here.',
+    unreachable: "Couldn't reach the server.",
+    retry: 'Retry',
     unknown: 'No shared table',
     unknownBody: "You haven't finished a game with this player yet.",
     together: 'together',
@@ -85,7 +88,8 @@ const T: Record<
     title: 'Face à face',
     back: 'Ton record',
     dealing: 'On brasse…',
-    error: 'Ça a besoin du serveur en ligne. Joue une partie en salon et ça apparaîtra ici.',
+    unreachable: 'Impossible de joindre le serveur.',
+    retry: 'Réessayer',
     unknown: 'Jamais à la même table',
     unknownBody: "Tu n'as pas encore terminé de partie avec cette personne.",
     together: 'avec',
@@ -207,24 +211,44 @@ function GameList({
 export function HeadToHead({ pid, onLeave, demo, demoLoading = false }: HeadToHeadProps) {
   const lang = useLang();
   const t = T[lang];
-  const [data, setData] = useState<H2H | null>(demo ?? null);
-  const [error, setError] = useState(false);
+  // Bumped by Retry. It re-runs the read effect rather than fetching on its
+  // own, so a retry sits behind the same `live` guard.
+  const [readAttempt, setReadAttempt] = useState(0);
+  // `record` is null when the read failed.
+  const [settled, setSettled] = useState<{
+    readonly request: string;
+    readonly record: H2H | null;
+  } | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // The screen stays mounted across a hash change (#h2h/a → #h2h/b), so an
+  // outcome is stored with the request it answers and shown only while that
+  // request is the current one. Otherwise one player's name or failure would
+  // sit under another's address, if only until the effect below runs.
+  const request = `${String(readAttempt)} ${pid}`;
+  const current = settled?.request === request ? settled : null;
+  const data = demo ?? current?.record ?? null;
+  const error = current !== null && current.record === null;
 
   useEffect(() => {
     if (demo !== undefined || demoLoading) return;
     let live = true;
-    // A different person: drop the previous record first. The screen stays
-    // mounted across a hash change (#h2h/a → #h2h/b), so without this it would
-    // show one player's name over another's games until the fetch lands.
-    setData(null);
-    setError(false);
+    // Coming back to a player reads again: an old outcome must not stand in.
+    setSettled(null);
     fetchHeadToHead(pid)
-      .then((d) => live && setData(d))
-      .catch(() => live && setError(true));
+      .then((record) => live && setSettled({ request, record }))
+      .catch(() => live && setSettled({ request, record: null }));
     return () => {
       live = false;
     };
-  }, [pid, demo, demoLoading]);
+  }, [pid, request, demo, demoLoading]);
+
+  const retryRead = () => {
+    // The button goes away with the notice, which would drop keyboard focus on
+    // <body>. Park it on the group just below, so Tab carries on into the games.
+    bodyRef.current?.focus({ preventScroll: true });
+    setReadAttempt((n) => n + 1);
+  };
 
   const edge = data === null ? null : edgeLine(data, t);
   const lastPlayed = data === null ? null : lastPlayedLine(data, t, lang);
@@ -237,119 +261,132 @@ export function HeadToHead({ pid, onLeave, demo, demoLoading = false }: HeadToHe
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
         <MetaHeader title={t.title} homeLabel={t.back} onLeave={onLeave} />
 
-        {error ? (
-          <ShellNote>{t.error}</ShellNote>
-        ) : data === null ? (
-          <ShellNote>
-            <PixelWave label={t.dealing} />
-          </ShellNote>
-        ) : data.name === null ? (
-          <ShellNote>
-            <div className="font-arcade-display text-[1.3em] uppercase text-(--color-ap-ok)">
-              {t.unknown}
-            </div>
-            <p className="mt-[0.5em]">{t.unknownBody}</p>
-          </ShellNote>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {/* Who this is: the name, big, with the shared-game count under it.
+        {/* Always mounted so a failure is announced when it arrives. While
+            empty it is out of flow, so the column's gap never counts it. */}
+        <div role="status" className="empty:absolute">
+          {error && (
+            <LoadFailed
+              testId="h2h-failed"
+              message={t.unreachable}
+              retryLabel={t.retry}
+              onRetry={retryRead}
+            />
+          )}
+        </div>
+
+        <div ref={bodyRef} role="group" aria-label={t.title} tabIndex={-1}>
+          {error ? null : data === null ? (
+            <ShellNote>
+              <PixelWave label={t.dealing} />
+            </ShellNote>
+          ) : data.name === null ? (
+            <ShellNote>
+              <div className="font-arcade-display text-[1.3em] uppercase text-(--color-ap-ok)">
+                {t.unknown}
+              </div>
+              <p className="mt-[0.5em]">{t.unknownBody}</p>
+            </ShellNote>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {/* Who this is: the name, big, with the shared-game count under it.
                 Real colour+paint when they've set any — the same fields the
                 leaderboard and Stats tiles wear — falling back to the shell's
                 thematic brown for someone who never painted a card. */}
-            <section className="flex items-center gap-[0.8em] rounded-(--radius-ap-card) border-[3px] border-(--color-ap-ink) bg-(--color-ap-panel) p-[1em] shadow-(--shadow-ap-lg)">
-              <AvatarChip
-                name={data.name}
-                color={data.color ?? 'var(--color-suit-brown)'}
-                paint={data.paint}
-                size="lg"
-              />
-              <div className="min-w-0 flex-1">
-                <div
-                  data-testid="h2h-name"
-                  className="truncate font-arcade-display text-[1.8em] uppercase leading-none text-(--color-ap-text) max-sm:text-[1.4em]"
-                >
-                  {data.name}
+              <section className="flex items-center gap-[0.8em] rounded-(--radius-ap-card) border-[3px] border-(--color-ap-ink) bg-(--color-ap-panel) p-[1em] shadow-(--shadow-ap-lg)">
+                <AvatarChip
+                  name={data.name}
+                  color={data.color ?? 'var(--color-suit-brown)'}
+                  paint={data.paint}
+                  size="lg"
+                />
+                <div className="min-w-0 flex-1">
+                  <div
+                    data-testid="h2h-name"
+                    className="truncate font-arcade-display text-[1.8em] uppercase leading-none text-(--color-ap-text) max-sm:text-[1.4em]"
+                  >
+                    {data.name}
+                  </div>
+                  <div className="mt-[0.3em] font-arcade-ui text-[0.8em] tabular-nums text-(--color-ap-muted)">
+                    {t.sharedCount(data.together.games + data.against.games)}
+                  </div>
                 </div>
-                <div className="mt-[0.3em] font-arcade-ui text-[0.8em] tabular-nums text-(--color-ap-muted)">
-                  {t.sharedCount(data.together.games + data.against.games)}
-                </div>
-              </div>
-              {/* The trophy shelf, finally with a viewer: their showcased
+                {/* The trophy shelf, finally with a viewer: their showcased
                   award (the first id on their own shelf), when they've
                   arranged one. Absent, not a locked/empty placeholder — a
                   shelf nobody's arranged yet says nothing about them. */}
-              {trophy !== undefined && (
-                <div
-                  data-testid="h2h-trophy"
-                  // Gold carries the chip's identity through its border and
-                  // tint, never its TEXT: gold-deep on a gold wash fails AA
-                  // (axe caught it on the head-to-head scene). Same law as
-                  // violet-pairs-with-ink — the label takes the theme's own
-                  // text colour so it reads in both skins.
-                  className="flex shrink-0 items-center gap-[0.4em] rounded-(--radius-ap-inner) border-2 border-(--color-ap-gold-deep)/60 bg-(--color-ap-gold)/15 px-[0.6em] py-[0.35em] font-arcade-ui text-[0.78em] text-(--color-ap-text)"
-                >
-                  <span aria-hidden>{trophy.icon}</span>
-                  <span className="max-w-[8em] truncate">{trophy.name(lang)}</span>
-                </div>
-              )}
-            </section>
+                {trophy !== undefined && (
+                  <div
+                    data-testid="h2h-trophy"
+                    // Gold carries the chip's identity through its border and
+                    // tint, never its TEXT: gold-deep on a gold wash fails AA
+                    // (axe caught it on the head-to-head scene). Same law as
+                    // violet-pairs-with-ink — the label takes the theme's own
+                    // text colour so it reads in both skins.
+                    className="flex shrink-0 items-center gap-[0.4em] rounded-(--radius-ap-inner) border-2 border-(--color-ap-gold-deep)/60 bg-(--color-ap-gold)/15 px-[0.6em] py-[0.35em] font-arcade-ui text-[0.78em] text-(--color-ap-text)"
+                  >
+                    <span aria-hidden>{trophy.icon}</span>
+                    <span className="max-w-[8em] truncate">{trophy.name(lang)}</span>
+                  </div>
+                )}
+              </section>
 
-            {/* Three quiet derived facts — last played, the current run
+              {/* Three quiet derived facts — last played, the current run
                 across the table, and each side's biggest win. Each line
                 appears only when it has something to say (a fresh pairing,
                 or one still tied, shows none of them). */}
-            {(lastPlayed !== null || streak !== null || margin !== null) && (
-              <section className="flex flex-col gap-[0.3em] rounded-(--radius-ap-panel) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) p-[0.9em] font-arcade-ui text-[0.82em] text-(--color-ap-text)/80 shadow-(--shadow-ap-sm)">
-                {lastPlayed !== null && <p data-testid="h2h-last-played">{lastPlayed}</p>}
-                {streak !== null && <p data-testid="h2h-streak">{streak}</p>}
-                {margin !== null && <p data-testid="h2h-margin">{margin}</p>}
-              </section>
-            )}
+              {(lastPlayed !== null || streak !== null || margin !== null) && (
+                <section className="flex flex-col gap-[0.3em] rounded-(--radius-ap-panel) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) p-[0.9em] font-arcade-ui text-[0.82em] text-(--color-ap-text)/80 shadow-(--shadow-ap-sm)">
+                  {lastPlayed !== null && <p data-testid="h2h-last-played">{lastPlayed}</p>}
+                  {streak !== null && <p data-testid="h2h-streak">{streak}</p>}
+                  {margin !== null && <p data-testid="h2h-margin">{margin}</p>}
+                </section>
+              )}
 
-            {/* The two records, side by side — the whole point of the screen.
+              {/* The two records, side by side — the whole point of the screen.
                 StatPanel's value is the W–G pair; the label says which side of
                 the table it was. */}
-            <section className="grid grid-cols-2 gap-4 max-sm:gap-3">
-              <StatPanel
-                value={`${String(data.together.wins)}/${String(data.together.games)}`}
-                label={t.together}
-                tone="ok"
-                sub={t.record(data.together.wins, data.together.games)}
-              />
-              <StatPanel
-                value={`${String(data.against.wins)}/${String(data.against.games)}`}
-                label={t.against}
-                tone="violet"
-                sub={t.record(data.against.wins, data.against.games)}
-              />
-            </section>
-            {edge !== null && (
-              <p
-                data-testid="h2h-edge"
-                className="font-arcade-ui text-[0.9em] text-(--color-ap-text)/80"
-              >
-                {edge}
-              </p>
-            )}
+              <section className="grid grid-cols-2 gap-4 max-sm:gap-3">
+                <StatPanel
+                  value={`${String(data.together.wins)}/${String(data.together.games)}`}
+                  label={t.together}
+                  tone="ok"
+                  sub={t.record(data.together.wins, data.together.games)}
+                />
+                <StatPanel
+                  value={`${String(data.against.wins)}/${String(data.against.games)}`}
+                  label={t.against}
+                  tone="violet"
+                  sub={t.record(data.against.wins, data.against.games)}
+                />
+              </section>
+              {edge !== null && (
+                <p
+                  data-testid="h2h-edge"
+                  className="font-arcade-ui text-[0.9em] text-(--color-ap-text)/80"
+                >
+                  {edge}
+                </p>
+              )}
 
-            {/* Every shared game, newest first, split by which side of the
+              {/* Every shared game, newest first, split by which side of the
                 table they were on. Two lists rather than one: each row's own
                 subtitle already names the whole roster, so on a screen about
                 ONE person a single list repeated "with Ginette" on every row
                 while never stating the thing that actually differs. The header
                 says the side once, and the rows stay the record's own rows. */}
-            <GameList
-              heading={t.partnered}
-              record={t.record(data.together.wins, data.together.games)}
-              games={data.games.filter((g) => g.side === 'with')}
-            />
-            <GameList
-              heading={t.across}
-              record={t.record(data.against.wins, data.against.games)}
-              games={data.games.filter((g) => g.side === 'vs')}
-            />
-          </div>
-        )}
+              <GameList
+                heading={t.partnered}
+                record={t.record(data.together.wins, data.together.games)}
+                games={data.games.filter((g) => g.side === 'with')}
+              />
+              <GameList
+                heading={t.across}
+                record={t.record(data.against.wins, data.against.games)}
+                games={data.games.filter((g) => g.side === 'vs')}
+              />
+            </div>
+          )}
+        </div>
       </div>
     </main>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   CardSkinProvider,
   CARD_SKIN_RENDERERS,
@@ -8,6 +8,7 @@ import {
   useLang,
   type Lang,
 } from '@jaffre/ui';
+import { LoadFailed } from '../components/LoadFailed.js';
 import { MetaHeader } from '../components/MetaHeader.js';
 import { ProgressBar } from '../components/ProgressBar.js';
 import {
@@ -41,7 +42,8 @@ const T: Record<
     title: string;
     home: string;
     dealing: string;
-    error: string;
+    unreachable: string;
+    retry: string;
     level: string;
     maxLevel: string;
     xp: (into: number, span: number) => string;
@@ -70,7 +72,8 @@ const T: Record<
     title: 'Journey',
     home: 'Home',
     dealing: 'Loading…',
-    error: 'The Journey needs the online server. Try again shortly.',
+    unreachable: "Couldn't reach the server.",
+    retry: 'Retry',
     level: 'Level',
     maxLevel: 'Max level',
     xp: (into, span) => `${String(into)} / ${String(span)} XP to next level`,
@@ -103,7 +106,8 @@ const T: Record<
     title: 'Parcours',
     home: 'Accueil',
     dealing: 'Chargement…',
-    error: 'Le Parcours a besoin du serveur en ligne. Réessaie bientôt.',
+    unreachable: 'Impossible de joindre le serveur.',
+    retry: 'Réessayer',
     level: 'Niveau',
     maxLevel: 'Niveau max',
     xp: (into, span) => `${String(into)} / ${String(span)} XP vers le prochain niveau`,
@@ -273,17 +277,29 @@ export function Journey({ onLeave, demoStats }: JourneyProps) {
   const t = T[lang];
   const [stats, setStats] = useState<Stats | null>(demoStats ?? null);
   const [error, setError] = useState(false);
+  // Bumped by Retry. It re-runs the read effect rather than fetching on its
+  // own, so a retry sits behind the same `live` guard.
+  const [readAttempt, setReadAttempt] = useState(0);
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (demoStats !== undefined) return;
     let live = true;
+    setError(false);
     fetchStats()
       .then((s) => live && setStats(s))
       .catch(() => live && setError(true));
     return () => {
       live = false;
     };
-  }, [demoStats]);
+  }, [demoStats, readAttempt]);
+
+  const retryRead = () => {
+    // The button goes away with the notice, which would drop keyboard focus on
+    // <body>. Park it on the group just below, so Tab carries on into the track.
+    bodyRef.current?.focus({ preventScroll: true });
+    setReadAttempt((n) => n + 1);
+  };
 
   const breakdown = stats === null ? null : xpBreakdown(stats);
   const progress = breakdown === null ? null : levelProgress(breakdown.total);
@@ -305,195 +321,212 @@ export function Journey({ onLeave, demoStats }: JourneyProps) {
 
         <MetaNav current="journey" />
 
-        {error ? (
-          <Panel className="p-[1.2em] text-center font-arcade-ui text-(--color-ap-muted)">
-            {t.error}
-          </Panel>
-        ) : progress === null ? (
-          <Panel className="p-[1.2em] text-center font-arcade-ui text-(--color-ap-muted)">
-            <PixelWave label={t.dealing} />
-          </Panel>
-        ) : (
-          <>
-            {/* Level hero — the headline number + the bar to the next rung. */}
-            <Panel as="section" className="flex flex-col gap-[0.7em] p-[1.1em]">
-              <div className="flex items-baseline justify-between gap-3">
-                <span
-                  data-testid="journey-level"
-                  className="font-arcade-display text-[1.9em] uppercase leading-none text-(--color-ap-gold)"
-                >
-                  {t.level} {progress.level}
-                </span>
-                <span className="font-arcade-ui text-[0.78em] tabular-nums text-(--color-ap-muted)">
-                  {t.totalXp(progress.xp)}
-                </span>
-              </div>
-              <ProgressBar pct={pct} />
-              <p className="font-arcade-ui text-[0.78em] tabular-nums text-(--color-ap-muted)">
-                {progress.level >= MAX_LEVEL ? t.maxLevel : t.xp(progress.into, progress.span)}
-              </p>
-              {/* What you're playing towards, with the prize's own picture —
+        {/* Always mounted so a failure is announced when it arrives. While
+            empty it is out of flow, so the column's gap never counts it. */}
+        <div role="status" className="empty:absolute">
+          {error && (
+            <LoadFailed
+              testId="journey-failed"
+              message={t.unreachable}
+              retryLabel={t.retry}
+              onRetry={retryRead}
+            />
+          )}
+        </div>
+
+        <div
+          ref={bodyRef}
+          role="group"
+          aria-label={t.title}
+          tabIndex={-1}
+          className="flex flex-col gap-4"
+        >
+          {error ? null : progress === null ? (
+            <Panel className="p-[1.2em] text-center font-arcade-ui text-(--color-ap-muted)">
+              <PixelWave label={t.dealing} />
+            </Panel>
+          ) : (
+            <>
+              {/* Level hero — the headline number + the bar to the next rung. */}
+              <Panel as="section" className="flex flex-col gap-[0.7em] p-[1.1em]">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span
+                    data-testid="journey-level"
+                    className="font-arcade-display text-[1.9em] uppercase leading-none text-(--color-ap-gold)"
+                  >
+                    {t.level} {progress.level}
+                  </span>
+                  <span className="font-arcade-ui text-[0.78em] tabular-nums text-(--color-ap-muted)">
+                    {t.totalXp(progress.xp)}
+                  </span>
+                </div>
+                <ProgressBar pct={pct} />
+                <p className="font-arcade-ui text-[0.78em] tabular-nums text-(--color-ap-muted)">
+                  {progress.level >= MAX_LEVEL ? t.maxLevel : t.xp(progress.into, progress.span)}
+                </p>
+                {/* What you're playing towards, with the prize's own picture —
                   the same preview the rung below will show, so the callout and
                   the track can never describe the reward differently. */}
-              {nextReward !== null ? (
-                <div className="flex items-center gap-[0.6em] rounded-(--radius-ap-inner) border-2 border-(--color-ap-ink) bg-(--color-ap-ground) p-[0.5em]">
-                  <RewardPreview reward={nextReward} />
-                  <p className="min-w-0 font-arcade-ui text-[0.85em] text-(--color-ap-text)">
-                    {t.nextReward(labelOf(nextReward), nextReward.level)}
+                {nextReward !== null ? (
+                  <div className="flex items-center gap-[0.6em] rounded-(--radius-ap-inner) border-2 border-(--color-ap-ink) bg-(--color-ap-ground) p-[0.5em]">
+                    <RewardPreview reward={nextReward} />
+                    <p className="min-w-0 font-arcade-ui text-[0.85em] text-(--color-ap-text)">
+                      {t.nextReward(labelOf(nextReward), nextReward.level)}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="font-arcade-ui text-[0.85em] text-(--color-ap-text)">
+                    🏆 {t.trackDone}
                   </p>
-                </div>
-              ) : (
-                <p className="font-arcade-ui text-[0.85em] text-(--color-ap-text)">
-                  🏆 {t.trackDone}
-                </p>
-              )}
-            </Panel>
+                )}
+              </Panel>
 
-            {/* How XP is earned — small, so the economy is never a mystery. */}
-            <Panel as="section" className="flex flex-col gap-[0.7em] p-[1.1em]">
-              <h2 className="font-arcade-display text-[1.1em] uppercase tracking-wide text-(--color-ap-violet-soft)">
-                {t.howTitle}
-              </h2>
-              <p className="font-arcade-ui text-[0.78em] text-(--color-ap-muted)">{t.howBlurb}</p>
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {xpSources.map(([value, label]) => (
-                  <li
-                    key={label}
-                    className="flex flex-col items-center gap-[0.2em] rounded-(--radius-ap-card) border-2 border-(--color-ap-ink) bg-(--color-ap-ground) p-[0.6em] text-center shadow-(--shadow-ap-sm)"
-                  >
-                    <span className="font-arcade-display text-[1.15em] text-(--color-ap-gold)">
-                      +{value}
-                    </span>
-                    <span className="font-arcade-ui text-[0.68em] leading-tight text-(--color-ap-muted)">
-                      {label}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-
-            {/* The track — one rung per level, its reward beside it. */}
-            <Panel as="section" className="flex flex-col gap-[0.7em] p-[1.1em]">
-              <h2 className="font-arcade-display text-[1.1em] uppercase tracking-wide text-(--color-ap-violet-soft)">
-                {t.trackTitle}
-              </h2>
-              <ol className="flex flex-col gap-2">
-                {Array.from({ length: MAX_LEVEL - 1 }, (_, i) => i + 2).map((level) => {
-                  // Usually one reward; a felt or sweep rung can share a level
-                  // with a skin/theme rung (see LEVEL_TRACK in progression.ts).
-                  const rewards = trackRewardsAt(level);
-                  const done = progress.level >= level;
-                  const isNext = nextReward !== null && nextReward.level === level;
-                  return (
+              {/* How XP is earned — small, so the economy is never a mystery. */}
+              <Panel as="section" className="flex flex-col gap-[0.7em] p-[1.1em]">
+                <h2 className="font-arcade-display text-[1.1em] uppercase tracking-wide text-(--color-ap-violet-soft)">
+                  {t.howTitle}
+                </h2>
+                <p className="font-arcade-ui text-[0.78em] text-(--color-ap-muted)">{t.howBlurb}</p>
+                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {xpSources.map(([value, label]) => (
                     <li
-                      key={level}
-                      data-testid={`journey-rung-${String(level)}`}
-                      className={`flex items-center gap-[0.7em] rounded-(--radius-ap-card) border-2 bg-(--color-ap-panel) p-[0.6em] shadow-(--shadow-ap-sm) ${
-                        isNext ? 'border-(--color-ap-violet)' : 'border-(--color-ap-ink)'
-                      } ${done || isNext ? '' : 'opacity-60'}`}
+                      key={label}
+                      className="flex flex-col items-center gap-[0.2em] rounded-(--radius-ap-card) border-2 border-(--color-ap-ink) bg-(--color-ap-ground) p-[0.6em] text-center shadow-(--shadow-ap-sm)"
                     >
-                      {/* Milestone marker: the level and the XP it costs, one
+                      <span className="font-arcade-display text-[1.15em] text-(--color-ap-gold)">
+                        +{value}
+                      </span>
+                      <span className="font-arcade-ui text-[0.68em] leading-tight text-(--color-ap-muted)">
+                        {label}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+
+              {/* The track — one rung per level, its reward beside it. */}
+              <Panel as="section" className="flex flex-col gap-[0.7em] p-[1.1em]">
+                <h2 className="font-arcade-display text-[1.1em] uppercase tracking-wide text-(--color-ap-violet-soft)">
+                  {t.trackTitle}
+                </h2>
+                <ol className="flex flex-col gap-2">
+                  {Array.from({ length: MAX_LEVEL - 1 }, (_, i) => i + 2).map((level) => {
+                    // Usually one reward; a felt or sweep rung can share a level
+                    // with a skin/theme rung (see LEVEL_TRACK in progression.ts).
+                    const rewards = trackRewardsAt(level);
+                    const done = progress.level >= level;
+                    const isNext = nextReward !== null && nextReward.level === level;
+                    return (
+                      <li
+                        key={level}
+                        data-testid={`journey-rung-${String(level)}`}
+                        className={`flex items-center gap-[0.7em] rounded-(--radius-ap-card) border-2 bg-(--color-ap-panel) p-[0.6em] shadow-(--shadow-ap-sm) ${
+                          isNext ? 'border-(--color-ap-violet)' : 'border-(--color-ap-ink)'
+                        } ${done || isNext ? '' : 'opacity-60'}`}
+                      >
+                        {/* Milestone marker: the level and the XP it costs, one
                           under the other. Stacked rather than two columns so a
                           two-reward level reads as ONE rung with two prizes —
                           side by side, the XP number floated in dead space
                           beside the taller reward column. */}
-                      <span className="flex w-[3.2em] shrink-0 flex-col items-center gap-[0.3em]">
-                        <span
-                          // The bare NUMBER, one size for 1 and 2 digits — the
-                          // "Lv"/"Niv" prefix wrapped into two squished lines
-                          // inside the square, so the word is sr-only now: a
-                          // numbered ladder headed "The track" says the rest.
-                          // Violet fills the NEXT rung's chip — violet always
-                          // pairs with ink text (violetInk.test.ts).
-                          className={`grid size-[2.4em] shrink-0 place-items-center rounded-(--radius-ap-inner) border-2 border-(--color-ap-ink) text-center font-arcade-display text-[1em] leading-none ${
-                            done
-                              ? 'bg-(--color-ap-gold) text-(--color-ap-ink)'
-                              : isNext
-                                ? 'bg-(--color-ap-violet) text-(--color-ap-ink)'
-                                : 'bg-(--color-ap-ground) text-(--color-ap-text)'
-                          }`}
-                        >
-                          <span className="sr-only">{t.level} </span>
-                          {level}
+                        <span className="flex w-[3.2em] shrink-0 flex-col items-center gap-[0.3em]">
+                          <span
+                            // The bare NUMBER, one size for 1 and 2 digits — the
+                            // "Lv"/"Niv" prefix wrapped into two squished lines
+                            // inside the square, so the word is sr-only now: a
+                            // numbered ladder headed "The track" says the rest.
+                            // Violet fills the NEXT rung's chip — violet always
+                            // pairs with ink text (violetInk.test.ts).
+                            className={`grid size-[2.4em] shrink-0 place-items-center rounded-(--radius-ap-inner) border-2 border-(--color-ap-ink) text-center font-arcade-display text-[1em] leading-none ${
+                              done
+                                ? 'bg-(--color-ap-gold) text-(--color-ap-ink)'
+                                : isNext
+                                  ? 'bg-(--color-ap-violet) text-(--color-ap-ink)'
+                                  : 'bg-(--color-ap-ground) text-(--color-ap-text)'
+                            }`}
+                          >
+                            <span className="sr-only">{t.level} </span>
+                            {level}
+                          </span>
+                          <span className="whitespace-nowrap font-arcade-ui text-[0.6em] leading-none tabular-nums text-(--color-ap-muted)">
+                            {t.xpShort(xpToReach(level))}
+                          </span>
                         </span>
-                        <span className="whitespace-nowrap font-arcade-ui text-[0.6em] leading-none tabular-nums text-(--color-ap-muted)">
-                          {t.xpShort(xpToReach(level))}
-                        </span>
-                      </span>
-                      {rewards.length > 0 ? (
-                        <div className="flex min-w-0 flex-1 flex-col gap-[0.5em] [&>*+*]:border-t-2 [&>*+*]:border-(--color-ap-ink)/25 [&>*+*]:pt-[0.5em]">
-                          {rewards.map((reward) => (
-                            /* An EARNED reward is a door, not a picture:
+                        {rewards.length > 0 ? (
+                          <div className="flex min-w-0 flex-1 flex-col gap-[0.5em] [&>*+*]:border-t-2 [&>*+*]:border-(--color-ap-ink)/25 [&>*+*]:pt-[0.5em]">
+                            {rewards.map((reward) => (
+                              /* An EARNED reward is a door, not a picture:
                                tapping it opens the Collection on that exact
                                tile so it can be equipped. Unearned rungs stay
                                inert — there is nothing to go and do with them
                                yet. */
-                            <RewardSlot
-                              key={reward.cosmeticId}
-                              cosmeticId={reward.cosmeticId}
-                              linked={done}
-                              equipLabel={t.equipHint}
-                            >
-                              <RewardPreview reward={reward} />
-                              <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="truncate font-arcade-display text-[0.85em] uppercase text-(--color-ap-text)">
-                                  {labelOf(reward)}
-                                </span>
-                                {/* The kind ALONE — "Theme", "Felt". The equip
+                              <RewardSlot
+                                key={reward.cosmeticId}
+                                cosmeticId={reward.cosmeticId}
+                                linked={done}
+                                equipLabel={t.equipHint}
+                              >
+                                <RewardPreview reward={reward} />
+                                <span className="flex min-w-0 flex-1 flex-col">
+                                  <span className="truncate font-arcade-display text-[0.85em] uppercase text-(--color-ap-text)">
+                                    {labelOf(reward)}
+                                  </span>
+                                  {/* The kind ALONE — "Theme", "Felt". The equip
                                     hint used to ride along here and wrapped to
                                     two lines on a phone (French especially),
                                     doubling every earned row's height to repeat
                                     what the chevron and the link's aria-label
                                     already say. */}
-                                <span className="font-arcade-ui text-[0.68em] uppercase tracking-wide text-(--color-ap-muted)">
-                                  {reward.kind === 'skin'
-                                    ? t.skin
-                                    : reward.kind === 'theme'
-                                      ? t.theme
-                                      : reward.kind === 'felt'
-                                        ? t.felt
-                                        : t.sweep}
+                                  <span className="font-arcade-ui text-[0.68em] uppercase tracking-wide text-(--color-ap-muted)">
+                                    {reward.kind === 'skin'
+                                      ? t.skin
+                                      : reward.kind === 'theme'
+                                        ? t.theme
+                                        : reward.kind === 'felt'
+                                          ? t.felt
+                                          : t.sweep}
+                                  </span>
                                 </span>
-                              </span>
-                              {done && (
-                                <span
-                                  aria-hidden
-                                  className="shrink-0 px-[0.2em] font-arcade-ui text-[1.15em] leading-none text-(--color-ap-violet-soft)"
-                                >
-                                  ›
-                                </span>
-                              )}
-                            </RewardSlot>
-                          ))}
-                        </div>
-                      ) : (
-                        /* Breather: no preview slot to fill, so the line simply
+                                {done && (
+                                  <span
+                                    aria-hidden
+                                    className="shrink-0 px-[0.2em] font-arcade-ui text-[1.15em] leading-none text-(--color-ap-violet-soft)"
+                                  >
+                                    ›
+                                  </span>
+                                )}
+                              </RewardSlot>
+                            ))}
+                          </div>
+                        ) : (
+                          /* Breather: no preview slot to fill, so the line simply
                            starts where a reward's picture would. */
-                        <span className="flex min-w-0 flex-1 items-center font-arcade-ui text-[0.72em] text-(--color-ap-muted)">
-                          {t.breather}
-                        </span>
-                      )}
-                      {/* No trailing ✓ on the rung: an earned level already
+                          <span className="flex min-w-0 flex-1 items-center font-arcade-ui text-[0.72em] text-(--color-ap-muted)">
+                            {t.breather}
+                          </span>
+                        )}
+                        {/* No trailing ✓ on the rung: an earned level already
                           reads as earned twice over — a GOLD level chip and
                           full opacity — and a third mark landed right beside
                           each reward's own chevron. */}
-                    </li>
-                  );
-                })}
-              </ol>
-            </Panel>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </Panel>
 
-            {/* Challenges live elsewhere — tease, don't duplicate. */}
-            <Panel as="section" className="flex flex-col gap-[0.7em] p-[1.1em]">
-              <h2 className="font-arcade-display text-[1.1em] uppercase tracking-wide text-(--color-ap-violet-soft)">
-                {t.challengesTitle}
-              </h2>
-              <p className="font-arcade-ui text-[0.78em] text-(--color-ap-muted)">
-                {t.challengesBlurb}
-              </p>
-            </Panel>
-          </>
-        )}
+              {/* Challenges live elsewhere — tease, don't duplicate. */}
+              <Panel as="section" className="flex flex-col gap-[0.7em] p-[1.1em]">
+                <h2 className="font-arcade-display text-[1.1em] uppercase tracking-wide text-(--color-ap-violet-soft)">
+                  {t.challengesTitle}
+                </h2>
+                <p className="font-arcade-ui text-[0.78em] text-(--color-ap-muted)">
+                  {t.challengesBlurb}
+                </p>
+              </Panel>
+            </>
+          )}
+        </div>
       </div>
     </main>
   );

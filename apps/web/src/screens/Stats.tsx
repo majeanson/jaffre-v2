@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AvatarChip, PixelWave, StatPanel, useLang, type Lang } from '@jaffre/ui';
 import {
   HISTORY_PAGE_SIZE,
@@ -19,6 +19,7 @@ import {
   masterySpread,
 } from '../mastery.js';
 import { GameRow } from '../components/GameRow.js';
+import { LoadFailed } from '../components/LoadFailed.js';
 import { MetaHeader } from '../components/MetaHeader.js';
 import { MetaNav } from '../components/MetaNav.js';
 import { ProgressBar } from '../components/ProgressBar.js';
@@ -43,11 +44,12 @@ const T: Record<
     title: string;
     home: string;
     dealing: string;
-    error: string;
+    unreachable: string;
     /** J1: the same failure reads differently when the browser itself has no
-     * connection — "play a room game" is a non-sequitur if you can't reach
-     * the server to play one. */
+     * connection — then it is the player's to fix, not the server's. */
     offlineError: string;
+    gamesFailed: string;
+    retry: string;
     noGames: string;
     noGamesBody: string;
     practiceNote: string;
@@ -94,8 +96,10 @@ const T: Record<
     title: 'Your record',
     home: 'Home',
     dealing: 'Dealing…',
-    error: 'Your record needs the online server. Play a room game and it will show up here.',
+    unreachable: "Couldn't reach the server.",
     offlineError: "You're offline. Your record needs the online server — reconnect to see it.",
+    gamesFailed: "Couldn't load your games.",
+    retry: 'Retry',
     noGames: 'No games yet',
     noGamesBody:
       'Play your first hand and the book starts filling in — win rate, streak, and the people you sit with.',
@@ -146,9 +150,10 @@ const T: Record<
     title: 'Ton record',
     home: 'Accueil',
     dealing: 'On brasse…',
-    error:
-      'Ton record a besoin du serveur en ligne. Joue une partie en salon et il apparaîtra ici.',
+    unreachable: 'Impossible de joindre le serveur.',
     offlineError: 'T’es hors ligne. Ton record a besoin du serveur en ligne — reconnecte-toi.',
+    gamesFailed: 'Impossible de charger tes parties.',
+    retry: 'Réessayer',
     noGames: 'Pas encore de parties',
     noGamesBody:
       'Joue ta première main et le carnet commence à se remplir — taux de victoires, séquence, et le monde avec qui tu joues.',
@@ -554,6 +559,14 @@ export function Stats({
   const [stats, setStats] = useState<StatsData | null>(demoStats ?? null);
   const [games, setGames] = useState<readonly HistoryGame[] | null>(demoGames ?? null);
   const [error, setError] = useState(false);
+  // Kept apart from an empty `games`: a failed read says nothing about what
+  // this player has played.
+  const [gamesFailed, setGamesFailed] = useState(false);
+  // Bumped by Retry. It re-runs the read effect rather than fetching on its
+  // own, so a retry sits behind the same `live` guard.
+  const [readAttempt, setReadAttempt] = useState(0);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const gamesRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<'recent' | 'all'>(initialGamesView ?? 'recent');
   // "Show more" (All view only): a full page suggests there might be another
   // one — the server's the only one who actually knows, so this is a guess
@@ -567,22 +580,40 @@ export function Stats({
   useEffect(() => {
     if (demoStats !== undefined || demoLoading) return;
     let live = true;
-    fetchStats()
-      .then((s) => live && setStats(s))
-      .catch(() => live && setError(true));
+    // Each read settles on its own, and one that has loaded is left alone: a
+    // Retry only re-reads what is missing, so it can't lose a good answer.
+    if (stats === null) {
+      setError(false);
+      fetchStats()
+        .then((s) => live && setStats(s))
+        .catch(() => live && setError(true));
+    }
     // Recent games power the sparkline + scorepad; their absence never blocks
-    // the core record, so a failure just leaves the ledger without a game list.
-    fetchHistory()
-      .then((g) => {
-        if (!live) return;
-        setGames(g);
-        setHasMore(g.length >= HISTORY_PAGE_SIZE);
-      })
-      .catch(() => live && setGames([]));
+    // the core record, so a failure keeps the record up and says so where the
+    // list would be.
+    if (games === null) {
+      setGamesFailed(false);
+      fetchHistory()
+        .then((g) => {
+          if (!live) return;
+          setGames(g);
+          setHasMore(g.length >= HISTORY_PAGE_SIZE);
+        })
+        .catch(() => live && setGamesFailed(true));
+    }
     return () => {
       live = false;
     };
-  }, [demoStats, demoLoading]);
+    // The reads' own state is left out on purpose: it is only consulted when an
+    // attempt starts, and depending on it would restart every read as one lands.
+  }, [demoStats, demoLoading, readAttempt]);
+
+  const retryReads = (landing: HTMLElement | null) => {
+    // The button goes away with its notice, which would drop keyboard focus on
+    // <body>. Park it on the group the answer lands in, so Tab carries on there.
+    landing?.focus({ preventScroll: true });
+    setReadAttempt((n) => n + 1);
+  };
 
   /** Fetch the next page, older than the oldest game already loaded (the list
    * is newest-first, so that's the last element), and append it. */
@@ -605,6 +636,9 @@ export function Stats({
       setLoadingMore(false);
     }
   }
+
+  // While the record is pending, down or empty, the games say nothing.
+  const hasRecord = stats !== null && stats.games > 0;
 
   // Oldest → newest, capped, for a left-to-right "recent form" reading.
   const recent =
@@ -632,231 +666,271 @@ export function Stats({
 
         <MetaNav current="stats" />
 
-        {error ? (
-          <ShellNote>{navigator.onLine ? t.error : t.offlineError}</ShellNote>
-        ) : stats === null ? (
-          <ShellNote>
-            <PixelWave label={t.dealing} />
-          </ShellNote>
-        ) : stats.games === 0 ? (
-          <ShellNote>
-            <div className="font-arcade-display text-[1.3em] uppercase text-(--color-ap-ok)">
-              {t.noGames}
-            </div>
-            <p className="mt-[0.5em]">{t.noGamesBody}</p>
-            <p className="mt-[0.5em] text-[0.85em] text-(--color-ap-muted)">{t.practiceNote}</p>
-          </ShellNote>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {/* Hero fact: an ivory ruled record-book page — win rate (gold) +
+        {/* Always mounted so a failure is announced when it arrives. While
+            empty it is out of flow, so the column's gap never counts it. */}
+        <div role="status" className="empty:absolute">
+          {error && (
+            <LoadFailed
+              testId="stats-failed"
+              message={navigator.onLine ? t.unreachable : t.offlineError}
+              retryLabel={t.retry}
+              onRetry={() => retryReads(bodyRef.current)}
+            />
+          )}
+        </div>
+
+        <div ref={bodyRef} role="group" aria-label={t.title} tabIndex={-1}>
+          {error ? null : stats === null ? (
+            <ShellNote>
+              <PixelWave label={t.dealing} />
+            </ShellNote>
+          ) : stats.games === 0 ? (
+            <ShellNote>
+              <div className="font-arcade-display text-[1.3em] uppercase text-(--color-ap-ok)">
+                {t.noGames}
+              </div>
+              <p className="mt-[0.5em]">{t.noGamesBody}</p>
+              <p className="mt-[0.5em] text-[0.85em] text-(--color-ap-muted)">{t.practiceNote}</p>
+            </ShellNote>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {/* Hero fact: an ivory ruled record-book page — win rate (gold) +
                 recent-form sparkline. The card face stays ivory in both skins,
                 so its text is ink, not the flipping --color-ap-text. */}
-            <section
-              className="rounded-(--radius-ap-card) border-[3px] border-(--color-ap-ink) bg-(--color-ap-paper) p-[1.1em] shadow-(--shadow-ap-lg)"
-              style={{
-                backgroundImage:
-                  'repeating-linear-gradient(transparent 0 27px, rgb(11 7 19 / 0.07) 27px 28px)',
-              }}
-            >
-              <div className="flex items-end justify-between gap-4">
-                <div>
-                  <div className="font-arcade-ui text-[0.7em] font-bold uppercase tracking-[0.16em] text-(--color-ap-ink)/55">
-                    {t.winRate}
+              <section
+                className="rounded-(--radius-ap-card) border-[3px] border-(--color-ap-ink) bg-(--color-ap-paper) p-[1.1em] shadow-(--shadow-ap-lg)"
+                style={{
+                  backgroundImage:
+                    'repeating-linear-gradient(transparent 0 27px, rgb(11 7 19 / 0.07) 27px 28px)',
+                }}
+              >
+                <div className="flex items-end justify-between gap-4">
+                  <div>
+                    <div className="font-arcade-ui text-[0.7em] font-bold uppercase tracking-[0.16em] text-(--color-ap-ink)/55">
+                      {t.winRate}
+                    </div>
+                    <div className="mt-[0.15em] font-arcade-display text-[3.6em] leading-[0.9] tabular-nums text-(--color-ap-gold-deep)">
+                      {fmtPercent(lang, Math.round(stats.winRate * 100))}
+                    </div>
                   </div>
-                  <div className="mt-[0.15em] font-arcade-display text-[3.6em] leading-[0.9] tabular-nums text-(--color-ap-gold-deep)">
-                    {fmtPercent(lang, Math.round(stats.winRate * 100))}
+                  <div className="flex items-center gap-[0.4em] rounded-(--radius-ap-inner) border-2 border-(--color-ap-ink) bg-(--color-ap-ok) px-[0.6em] py-[0.35em] font-arcade-display text-[1em] tabular-nums text-(--color-ap-ink) shadow-(--shadow-ap-sm)">
+                    {t.wonCount(stats.wins)}
                   </div>
                 </div>
-                <div className="flex items-center gap-[0.4em] rounded-(--radius-ap-inner) border-2 border-(--color-ap-ink) bg-(--color-ap-ok) px-[0.6em] py-[0.35em] font-arcade-display text-[1em] tabular-nums text-(--color-ap-ink) shadow-(--shadow-ap-sm)">
-                  {t.wonCount(stats.wins)}
-                </div>
-              </div>
-              {recent.length > 0 && (
-                <figure className="mt-[0.5em]">
-                  <Sparkline results={recent.map(youWon)} />
-                  <figcaption className="mt-[0.2em] font-arcade-ui text-[0.72em] text-(--color-ap-ink)/55">
-                    {t.lastGames(recent.length, recentWins)}
-                  </figcaption>
-                </figure>
-              )}
-            </section>
+                {recent.length > 0 && (
+                  <figure className="mt-[0.5em]">
+                    <Sparkline results={recent.map(youWon)} />
+                    <figcaption className="mt-[0.2em] font-arcade-ui text-[0.72em] text-(--color-ap-ink)/55">
+                      {t.lastGames(recent.length, recentWins)}
+                    </figcaption>
+                  </figure>
+                )}
+              </section>
 
-            {/* Headline numbers: games, net points, best streak. */}
-            <section className="grid grid-cols-3 gap-3 max-sm:gap-2">
-              <StatPanel value={stats.games} label={t.games} />
-              <StatPanel
-                value={`${stats.netPoints >= 0 ? '+' : ''}${String(stats.netPoints)}`}
-                label={t.netPoints}
-                tone="violet"
-              />
-              <StatPanel value={stats.streak.best} label={t.bestStreak} tone="ok" />
-            </section>
+              {/* Headline numbers: games, net points, best streak. */}
+              <section className="grid grid-cols-3 gap-3 max-sm:gap-2">
+                <StatPanel value={stats.games} label={t.games} />
+                <StatPanel
+                  value={`${stats.netPoints >= 0 ? '+' : ''}${String(stats.netPoints)}`}
+                  label={t.netPoints}
+                  tone="violet"
+                />
+                <StatPanel value={stats.streak.best} label={t.bestStreak} tone="ok" />
+              </section>
 
-            {/* Games watched to the end, as a spectator — its own quiet fact,
+              {/* Games watched to the end, as a spectator — its own quiet fact,
                 not folded into the played-games grid above since it isn't a
                 played game. Shown only when it's > 0: "watched 0" would read
                 like an invitation, not a fact worth a line. */}
-            {(stats.spectated ?? 0) > 0 && (
-              <p className="text-center font-arcade-ui text-[0.75em] text-(--color-ap-muted)">
-                {t.spectated(stats.spectated ?? 0)}
-              </p>
-            )}
-
-            {/* Bid accuracy — one headline % over a striped fill bar. */}
-            <section className="rounded-(--radius-ap-panel) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) p-[1em] shadow-(--shadow-ap)">
-              <div className="mb-[0.6em] flex items-baseline justify-between gap-3">
-                <span className={MICRO_LABEL}>{t.bidAccuracy}</span>
-                <span className="font-arcade-display text-[1.3em] tabular-nums text-(--color-ap-gold)">
-                  {bidPct === null ? '—' : fmtPercent(lang, bidPct)}
-                </span>
-              </div>
-              {bidPct === null ? (
-                <p className="font-arcade-ui text-[0.85em] text-(--color-ap-text)/75">
-                  {t.noContracts}
+              {(stats.spectated ?? 0) > 0 && (
+                <p className="text-center font-arcade-ui text-[0.75em] text-(--color-ap-muted)">
+                  {t.spectated(stats.spectated ?? 0)}
                 </p>
-              ) : (
-                <>
-                  <div className="h-[0.9em] overflow-hidden rounded-(--radius-ap-inner) border-2 border-(--color-ap-ink) bg-(--color-ap-ground) shadow-(--shadow-ap-sm)">
-                    <div
-                      className="h-full"
-                      style={{
-                        width: `${String(bidPct)}%`,
-                        backgroundImage:
-                          'repeating-linear-gradient(45deg, var(--color-ap-gold) 0 7px, var(--color-ap-gold-deep) 7px 14px)',
-                      }}
-                    />
-                  </div>
-                  <div className="mt-[0.6em] font-arcade-ui text-[0.8em] text-(--color-ap-muted)">
-                    {t.contract(stats.bids.made, stats.bids.attempted, saPct)}
-                  </div>
-                </>
               )}
-            </section>
 
-            {/* Suit mastery — the five lanes, straight after bid accuracy:
+              {/* Bid accuracy — one headline % over a striped fill bar. */}
+              <section className="rounded-(--radius-ap-panel) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) p-[1em] shadow-(--shadow-ap)">
+                <div className="mb-[0.6em] flex items-baseline justify-between gap-3">
+                  <span className={MICRO_LABEL}>{t.bidAccuracy}</span>
+                  <span className="font-arcade-display text-[1.3em] tabular-nums text-(--color-ap-gold)">
+                    {bidPct === null ? '—' : fmtPercent(lang, bidPct)}
+                  </span>
+                </div>
+                {bidPct === null ? (
+                  <p className="font-arcade-ui text-[0.85em] text-(--color-ap-text)/75">
+                    {t.noContracts}
+                  </p>
+                ) : (
+                  <>
+                    <div className="h-[0.9em] overflow-hidden rounded-(--radius-ap-inner) border-2 border-(--color-ap-ink) bg-(--color-ap-ground) shadow-(--shadow-ap-sm)">
+                      <div
+                        className="h-full"
+                        style={{
+                          width: `${String(bidPct)}%`,
+                          backgroundImage:
+                            'repeating-linear-gradient(45deg, var(--color-ap-gold) 0 7px, var(--color-ap-gold-deep) 7px 14px)',
+                        }}
+                      />
+                    </div>
+                    <div className="mt-[0.6em] font-arcade-ui text-[0.8em] text-(--color-ap-muted)">
+                      {t.contract(stats.bids.made, stats.bids.attempted, saPct)}
+                    </div>
+                  </>
+                )}
+              </section>
+
+              {/* Suit mastery — the five lanes, straight after bid accuracy:
                 that headline says how often your contracts stand, this says
                 which trumps you take them in. */}
-            <MasteryPanel stats={stats} t={t} lang={lang} />
+              <MasteryPanel stats={stats} t={t} lang={lang} />
 
-            {/* Social facts: best partner + nemesis, side by side. */}
-            <section className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-              <SocialPanel
-                heading={t.bestPartner}
-                headingClass="text-(--color-ap-ok)"
-                chipColor="var(--color-suit-green)"
-                pid={stats.bestPartner?.pid}
-                linkLabel={t.headToHead}
-                name={stats.bestPartner?.name}
-                color={stats.bestPartner?.color}
-                paint={stats.bestPartner?.paint}
-                relation={
-                  stats.bestPartner === null
-                    ? ''
-                    : t.partnerRelation(stats.bestPartner.wins, stats.bestPartner.games)
-                }
-                testId="best-partner-name"
-                empty={t.partnerEmpty}
-              />
-              <SocialPanel
-                heading={t.nemesis}
-                headingClass="text-(--color-ap-danger-text)"
-                chipColor="var(--color-suit-blue)"
-                pid={stats.nemesis?.pid}
-                linkLabel={t.headToHead}
-                name={stats.nemesis?.name}
-                color={stats.nemesis?.color}
-                paint={stats.nemesis?.paint}
-                relation={
-                  stats.nemesis === null
-                    ? ''
-                    : t.nemesisRelation(stats.nemesis.losses, stats.nemesis.games)
-                }
-                testId="nemesis-name"
-                empty={t.nemesisEmpty}
-              />
-            </section>
+              {/* Social facts: best partner + nemesis, side by side. */}
+              <section className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+                <SocialPanel
+                  heading={t.bestPartner}
+                  headingClass="text-(--color-ap-ok)"
+                  chipColor="var(--color-suit-green)"
+                  pid={stats.bestPartner?.pid}
+                  linkLabel={t.headToHead}
+                  name={stats.bestPartner?.name}
+                  color={stats.bestPartner?.color}
+                  paint={stats.bestPartner?.paint}
+                  relation={
+                    stats.bestPartner === null
+                      ? ''
+                      : t.partnerRelation(stats.bestPartner.wins, stats.bestPartner.games)
+                  }
+                  testId="best-partner-name"
+                  empty={t.partnerEmpty}
+                />
+                <SocialPanel
+                  heading={t.nemesis}
+                  headingClass="text-(--color-ap-danger-text)"
+                  chipColor="var(--color-suit-blue)"
+                  pid={stats.nemesis?.pid}
+                  linkLabel={t.headToHead}
+                  name={stats.nemesis?.name}
+                  color={stats.nemesis?.color}
+                  paint={stats.nemesis?.paint}
+                  relation={
+                    stats.nemesis === null
+                      ? ''
+                      : t.nemesisRelation(stats.nemesis.losses, stats.nemesis.games)
+                  }
+                  testId="nemesis-name"
+                  empty={t.nemesisEmpty}
+                />
+              </section>
 
-            {/* The rest of the table. The two people the tiles already named
+              {/* The rest of the table. The two people the tiles already named
                 are filtered out — one screen naming the same person twice reads
                 as two different facts about two different people. Rendered only
                 when someone is left: an empty "Regulars" panel would be a
                 promise the record can't keep yet. */}
-            {others.length > 0 && <RegularsPanel regulars={others} t={t} />}
+              {others.length > 0 && <RegularsPanel regulars={others} t={t} />}
+            </div>
+          )}
+        </div>
 
-            {/* Games — ruled ledger, Recent (≤12, scorepad) or All (full list, replay links). */}
-            {games !== null && games.length > 0 && (
-              <section className="overflow-hidden rounded-(--radius-ap-panel) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) shadow-(--shadow-ap) [&_:focus-visible]:outline-offset-[-2px]">
-                <div
-                  className={`flex items-center justify-between gap-3 border-b-2 border-(--color-ap-ink) px-[0.9em] py-[0.7em] ${MICRO_LABEL}`}
-                >
-                  <span>{t.gamesHeader}</span>
-                  <span className="flex gap-1.5 normal-case tracking-normal">
-                    {(['recent', 'all'] as const).map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        aria-pressed={view === v}
-                        onClick={() => setView(v)}
-                        className={`cursor-pointer rounded-(--radius-ap-control) border-2 border-(--color-ap-ink) px-2.5 py-1 font-arcade-display text-[0.65em] uppercase tracking-wide shadow-(--shadow-ap-sm) transition-colors ${
-                          view === v
-                            ? 'bg-(--color-ap-violet) text-(--color-ap-ink)'
-                            : 'bg-(--color-ap-panel) text-(--color-ap-text) hover:bg-(--color-ap-panel-hover)'
-                        }`}
-                      >
-                        {v === 'recent' ? t.viewRecent : t.viewAll}
-                      </button>
-                    ))}
-                  </span>
-                </div>
-                {view === 'recent' ? (
-                  <table className="w-full border-collapse">
-                    <caption className="sr-only">{t.recentCaption}</caption>
-                    <thead className="sr-only">
-                      <tr>
-                        <th scope="col">{t.thRoom}</th>
-                        <th scope="col">{t.thResult}</th>
-                        <th scope="col">{t.thScore}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[...recent].reverse().map((game) => (
-                        <ScorepadRow key={game.id} game={game} />
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <div className="flex flex-col gap-2 p-3">
-                    {games.map((g) => (
-                      <GameRow key={g.id} game={g} />
-                    ))}
-                    {hasMore && (
-                      <div className="mt-1 flex flex-col items-center">
-                        <button
-                          type="button"
-                          onClick={() => void loadMore()}
-                          disabled={loadingMore}
-                          className="cursor-pointer rounded-(--radius-ap-control) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) px-4 py-1.5 font-arcade-display text-[0.75em] uppercase tracking-wide text-(--color-ap-text) shadow-(--shadow-ap-sm) transition-colors hover:bg-(--color-ap-panel-hover) disabled:cursor-default disabled:opacity-60"
-                        >
-                          {t.showMore}
-                        </button>
-                        {/* Mounted with the button so screen readers hear the
-                            line arrive. The margin lives on the text, so the
-                            empty region takes no space. */}
-                        <div role="status">
-                          {moreFailed && (
-                            <p className="mt-2 text-center text-[0.85em] text-(--color-ap-muted)">
-                              {t.showMoreFailed}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
+        {/* The games list is its own read, so it has its own notice, right
+            where the list would be. With nothing to show the group is out of
+            flow, so the column's gap never counts it. */}
+        <div
+          ref={gamesRef}
+          role="group"
+          aria-label={t.gamesHeader}
+          tabIndex={-1}
+          className={hasRecord && games?.length !== 0 ? '' : 'absolute'}
+        >
+          {/* Always mounted so a failure is announced when it arrives. */}
+          <div role="status">
+            {hasRecord && gamesFailed && (
+              <LoadFailed
+                testId="stats-games-failed"
+                message={t.gamesFailed}
+                retryLabel={t.retry}
+                onRetry={() => retryReads(gamesRef.current)}
+              />
             )}
           </div>
-        )}
+          {hasRecord && games === null && !gamesFailed && (
+            <ShellNote>
+              <PixelWave label={t.dealing} />
+            </ShellNote>
+          )}
+          {/* Games — ruled ledger, Recent (≤12, scorepad) or All (full list, replay links). */}
+          {hasRecord && games !== null && games.length > 0 && (
+            <section className="overflow-hidden rounded-(--radius-ap-panel) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) shadow-(--shadow-ap) [&_:focus-visible]:outline-offset-[-2px]">
+              <div
+                className={`flex items-center justify-between gap-3 border-b-2 border-(--color-ap-ink) px-[0.9em] py-[0.7em] ${MICRO_LABEL}`}
+              >
+                <span>{t.gamesHeader}</span>
+                <span className="flex gap-1.5 normal-case tracking-normal">
+                  {(['recent', 'all'] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={view === v}
+                      onClick={() => setView(v)}
+                      className={`cursor-pointer rounded-(--radius-ap-control) border-2 border-(--color-ap-ink) px-2.5 py-1 font-arcade-display text-[0.65em] uppercase tracking-wide shadow-(--shadow-ap-sm) transition-colors ${
+                        view === v
+                          ? 'bg-(--color-ap-violet) text-(--color-ap-ink)'
+                          : 'bg-(--color-ap-panel) text-(--color-ap-text) hover:bg-(--color-ap-panel-hover)'
+                      }`}
+                    >
+                      {v === 'recent' ? t.viewRecent : t.viewAll}
+                    </button>
+                  ))}
+                </span>
+              </div>
+              {view === 'recent' ? (
+                <table className="w-full border-collapse">
+                  <caption className="sr-only">{t.recentCaption}</caption>
+                  <thead className="sr-only">
+                    <tr>
+                      <th scope="col">{t.thRoom}</th>
+                      <th scope="col">{t.thResult}</th>
+                      <th scope="col">{t.thScore}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...recent].reverse().map((game) => (
+                      <ScorepadRow key={game.id} game={game} />
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="flex flex-col gap-2 p-3">
+                  {games.map((g) => (
+                    <GameRow key={g.id} game={g} />
+                  ))}
+                  {hasMore && (
+                    <div className="mt-1 flex flex-col items-center">
+                      <button
+                        type="button"
+                        onClick={() => void loadMore()}
+                        disabled={loadingMore}
+                        className="cursor-pointer rounded-(--radius-ap-control) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) px-4 py-1.5 font-arcade-display text-[0.75em] uppercase tracking-wide text-(--color-ap-text) shadow-(--shadow-ap-sm) transition-colors hover:bg-(--color-ap-panel-hover) disabled:cursor-default disabled:opacity-60"
+                      >
+                        {t.showMore}
+                      </button>
+                      {/* Mounted with the button so screen readers hear the
+                            line arrive. The margin lives on the text, so the
+                            empty region takes no space. */}
+                      <div role="status">
+                        {moreFailed && (
+                          <p className="mt-2 text-center text-[0.85em] text-(--color-ap-muted)">
+                            {t.showMoreFailed}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
       </div>
     </main>
   );

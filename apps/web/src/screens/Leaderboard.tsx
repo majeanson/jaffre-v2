@@ -6,6 +6,7 @@ import {
   type Leaderboard as LeaderboardData,
   type MonthlyLeaderboard,
 } from '../net/history.js';
+import { LoadFailed } from '../components/LoadFailed.js';
 import { MetaHeader } from '../components/MetaHeader.js';
 import { MetaNav } from '../components/MetaNav.js';
 import { ShellNote } from '../components/ShellNote.js';
@@ -205,6 +206,7 @@ export function Leaderboard({ onLeave, demo, demoMonth }: LeaderboardProps) {
         {period === 'month' ? (
           monthError ? (
             <LoadFailed
+              testId="leaderboard-failed"
               message={t.error}
               retryLabel={t.retry}
               onRetry={() => setMonthAttempt((n) => n + 1)}
@@ -254,6 +256,7 @@ export function Leaderboard({ onLeave, demo, demoMonth }: LeaderboardProps) {
           )
         ) : error ? (
           <LoadFailed
+            testId="leaderboard-failed"
             message={t.error}
             retryLabel={t.retry}
             onRetry={() => setBoardAttempt((n) => n + 1)}
@@ -298,31 +301,6 @@ export function Leaderboard({ onLeave, demo, demoMonth }: LeaderboardProps) {
         )}
       </div>
     </main>
-  );
-}
-
-/** A board that failed to load, with its way back — same look as the Deal
- * Board's and Awards' own. */
-function LoadFailed({
-  message,
-  retryLabel,
-  onRetry,
-}: {
-  readonly message: string;
-  readonly retryLabel: string;
-  readonly onRetry: () => void;
-}) {
-  return (
-    <ShellNote className="flex flex-col items-center gap-2">
-      <p data-testid="leaderboard-failed">{message}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="font-arcade-ui text-[0.8em] text-(--color-ap-muted) underline decoration-dotted underline-offset-2 hover:text-(--color-ap-text)"
-      >
-        {retryLabel}
-      </button>
-    </ShellNote>
   );
 }
 
