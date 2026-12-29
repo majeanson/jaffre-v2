@@ -1,7 +1,7 @@
 import type { BotDifficulty } from '@jaffre/protocol';
 import { ARCADE, SuitShape, suitName, TeamGlyph, useLang, type Lang } from '@jaffre/ui';
-import { useEffect, useState } from 'react';
-import { fetchLeaderboard, fetchStats, type Leaderboard, type Stats } from '../net/history.js';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { fetchLeaderboard, fetchStats } from '../net/history.js';
 import type { GamePeekInfo, SeatChipInfo } from './useTableDerived.js';
 import { TEAM_LABELS } from '../teams.js';
 
@@ -22,6 +22,11 @@ const T: Record<
     best: (n: number) => string;
     loading: string;
     noRecord: string;
+    /** The read failed, so we don't know the record or the rank. Never
+     * `noRecord` / `unranked`, which claim something about the player. */
+    recordFailed: string;
+    rankFailed: string;
+    retry: string;
     elo: string;
     rankedGames: string;
     unranked: string;
@@ -64,6 +69,9 @@ const T: Record<
     best: (n) => `best ${n}`,
     loading: 'Loading…',
     noRecord: 'No games yet',
+    recordFailed: 'Couldn’t load your record.',
+    rankFailed: 'Couldn’t load their rank.',
+    retry: 'Retry',
     elo: 'Elo',
     rankedGames: 'Ranked games',
     unranked: 'Not on the leaderboard yet.',
@@ -102,6 +110,9 @@ const T: Record<
     best: (n) => `record ${n}`,
     loading: 'Chargement…',
     noRecord: 'Aucune partie',
+    recordFailed: 'Impossible de charger ton bilan.',
+    rankFailed: 'Impossible de charger son rang.',
+    retry: 'Réessayer',
     elo: 'Elo',
     rankedGames: 'Parties classées',
     unranked: 'Pas encore au classement.',
@@ -152,44 +163,119 @@ function StatRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Your own record, fetched on open from the self-scoped /api/stats. */
-function OwnRecord() {
-  const t = T[useLang()];
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [loading, setLoading] = useState(true);
+/** One network read. Whether it answered is kept apart from what it answered:
+ * only a loaded answer may say "no games" or "not ranked". */
+type Read<V> =
+  | { readonly status: 'loading' }
+  | { readonly status: 'failed' }
+  | { readonly status: 'loaded'; readonly value: V };
+
+const LOADING = { status: 'loading' } as const;
+
+/**
+ * Read on open, again when `who` changes, and again on `retry`. An outcome is
+ * stored with the request it answers and shown only while that request is the
+ * current one, so neither a late answer nor an old failure can appear under the
+ * next player, not even for the one render before the effect runs.
+ */
+function useRead<V>(
+  fetchIt: () => Promise<V>,
+  who: string,
+): { readonly read: Read<V>; readonly retry: () => void } {
+  const [attempt, setAttempt] = useState(0);
+  const [settled, setSettled] = useState<{
+    readonly request: string;
+    readonly read: Read<V>;
+  } | null>(null);
+  const request = `${String(attempt)} ${who}`;
 
   useEffect(() => {
     let live = true;
-    setLoading(true);
-    fetchStats()
-      .then((s) => {
-        if (live) setStats(s);
-      })
-      .catch(() => {
-        if (live) setStats(null);
-      })
-      .finally(() => {
-        if (live) setLoading(false);
-      });
+    fetchIt()
+      .then((value) => live && setSettled({ request, read: { status: 'loaded', value } }))
+      .catch(() => live && setSettled({ request, read: { status: 'failed' } }));
     return () => {
       live = false;
     };
-  }, []);
+  }, [fetchIt, request]);
 
-  if (loading) return <p className="text-(--color-ap-muted)">{t.loading}</p>;
-  if (stats === null || stats.games === 0)
-    return <p className="text-(--color-ap-muted)">{t.noRecord}</p>;
+  return {
+    read: settled?.request === request ? settled.read : LOADING,
+    retry: () => setAttempt((n) => n + 1),
+  };
+}
+
+/** The frame around one read: its loading line, its failure with a Retry, or
+ * whatever `children` makes of the loaded answer. */
+function ReadBody<V>({
+  label,
+  read,
+  failed,
+  onRetry,
+  children,
+}: {
+  readonly label: string;
+  readonly read: Read<V>;
+  readonly failed: string;
+  readonly onRetry: () => void;
+  readonly children: (value: V) => ReactNode;
+}) {
+  const t = T[useLang()];
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  const retry = () => {
+    // The button goes away with the failure, which would drop keyboard focus on
+    // <body>. Park it on the group, which outlives every state of the read.
+    bodyRef.current?.focus({ preventScroll: true });
+    onRetry();
+  };
 
   return (
-    <dl className="flex flex-col gap-1">
-      <StatRow label={t.games} value={String(stats.games)} />
-      <StatRow label={t.wins} value={String(stats.wins)} />
-      <StatRow label={t.winRate} value={`${String(Math.round(stats.winRate * 100))}%`} />
-      <StatRow
-        label={t.streak}
-        value={`${String(stats.streak.current)} · ${t.best(stats.streak.best)}`}
-      />
-    </dl>
+    <div ref={bodyRef} role="group" aria-label={label} tabIndex={-1}>
+      {/* Always mounted so a failure is announced when it arrives. */}
+      <div role="status">
+        {read.status === 'failed' && (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-(--color-ap-muted)">
+            <p data-testid="peek-failed">{failed}</p>
+            <button
+              type="button"
+              onClick={retry}
+              className="underline decoration-dotted underline-offset-2 hover:text-(--color-ap-text)"
+            >
+              {t.retry}
+            </button>
+          </div>
+        )}
+      </div>
+      {read.status === 'loading' && <p className="text-(--color-ap-muted)">{t.loading}</p>}
+      {read.status === 'loaded' && children(read.value)}
+    </div>
+  );
+}
+
+/** Your own record, fetched on open from the self-scoped /api/stats. */
+function OwnRecord() {
+  const t = T[useLang()];
+  const { read, retry } = useRead(fetchStats, 'you');
+
+  return (
+    <ReadBody label={t.record} read={read} failed={t.recordFailed} onRetry={retry}>
+      {(stats) =>
+        stats.games === 0 ? (
+          <p className="text-(--color-ap-muted)">{t.noRecord}</p>
+        ) : (
+          <dl className="flex flex-col gap-1">
+            <StatRow label={t.games} value={String(stats.games)} />
+            <StatRow label={t.wins} value={String(stats.wins)} />
+            <StatRow label={t.winRate} value={`${String(Math.round(stats.winRate * 100))}%`} />
+            <StatRow
+              label={t.streak}
+              value={`${String(stats.streak.current)} · ${t.best(stats.streak.best)}`}
+            />
+          </dl>
+        )
+      }
+    </ReadBody>
   );
 }
 
@@ -200,45 +286,29 @@ function OwnRecord() {
  * board is the one thing everyone can already see. */
 function PublicStanding({ name, pid }: { name: string; pid: string | null }) {
   const t = T[useLang()];
-  const [board, setBoard] = useState<Leaderboard | null>(null);
-  const [loading, setLoading] = useState(true);
-
   // Keyed on `pid` (not just `name`) — the identity the match below ACTUALLY
   // uses when it's present (name is only the fallback route for a pid-less
   // roster entry). `[name]` alone missed a pid arriving under an unchanged
   // name, e.g. the roster resolving a viewer's pid a beat after their seat.
-  useEffect(() => {
-    let live = true;
-    setLoading(true);
-    fetchLeaderboard()
-      .then((b) => {
-        if (live) setBoard(b);
-      })
-      .catch(() => {
-        if (live) setBoard(null);
-      })
-      .finally(() => {
-        if (live) setLoading(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [pid, name]);
-
-  if (loading) return <p className="text-(--color-ap-muted)">{t.loading}</p>;
-  if (board === null) return <p className="text-(--color-ap-muted)">{t.unranked}</p>;
-  const rankIndex =
-    pid !== null
-      ? board.top.findIndex((r) => r.id === pid)
-      : board.top.findIndex((r) => r.name === name);
-  const row = board.top[rankIndex];
-  if (row === undefined) return <p className="text-(--color-ap-muted)">{t.unranked}</p>;
+  const { read, retry } = useRead(fetchLeaderboard, JSON.stringify([pid, name]));
 
   return (
-    <dl className="flex flex-col gap-1">
-      <StatRow label={t.elo} value={`${String(row.rating)} · #${String(rankIndex + 1)}`} />
-      <StatRow label={t.rankedGames} value={String(row.ratingGames)} />
-    </dl>
+    <ReadBody label={t.elo} read={read} failed={t.rankFailed} onRetry={retry}>
+      {(board) => {
+        const rankIndex =
+          pid !== null
+            ? board.top.findIndex((r) => r.id === pid)
+            : board.top.findIndex((r) => r.name === name);
+        const row = board.top[rankIndex];
+        if (row === undefined) return <p className="text-(--color-ap-muted)">{t.unranked}</p>;
+        return (
+          <dl className="flex flex-col gap-1">
+            <StatRow label={t.elo} value={`${String(row.rating)} · #${String(rankIndex + 1)}`} />
+            <StatRow label={t.rankedGames} value={String(row.ratingGames)} />
+          </dl>
+        );
+      }}
+    </ReadBody>
   );
 }
 
