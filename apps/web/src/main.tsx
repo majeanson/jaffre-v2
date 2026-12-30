@@ -38,8 +38,6 @@ import { initBadge } from './pwa/badge.js';
 // and before Home's mount mints a guest token — a token minted for 'Player'
 // would outlive the name arriving.
 consumeEmbedParams();
-// Before consumeJoinPath: on a /join/<code> link initLang must still see that
-// path so it keeps the share title the server wrote instead of replacing it.
 initLang();
 // A /join/<code> share link entering through a stale service worker arrives
 // with no hash — turn the path into #room/<code> before anything routes.

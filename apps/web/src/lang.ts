@@ -9,11 +9,6 @@ export const LANGS = [
 
 const KEY = 'jaffre-lang';
 
-const T: Record<Lang, { title: string }> = {
-  en: { title: 'Jaffre · 4-player card game' },
-  fr: { title: 'Jaffre · jeu de cartes à 4' },
-};
-
 const listeners = new Set<() => void>();
 
 /** Scene-viewer-only ephemeral override — see overrideLang. */
@@ -26,14 +21,10 @@ export function currentLang(): Lang {
   return navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en';
 }
 
-/** Stamp a language onto the document: the lang attribute and the tab title.
- * The title follows the language so tabs, bookmarks and history read in the
- * player's own words. A /join/<code> page keeps its title untouched: the
- * server rewrote it ("Join my Jaffre table") for that share link, which is
- * also why main.tsx runs initLang before consumeJoinPath strips the path. */
+/** Stamp a language onto the document's lang attribute. The tab title follows
+ * the language too, but AppRoutes sets it, from the route (routeTitle.ts). */
 function stampLang(lang: Lang): void {
   document.documentElement.lang = lang === 'fr' ? 'fr-CA' : 'en';
-  if (!location.pathname.startsWith('/join/')) document.title = T[lang].title;
 }
 
 export function applyLang(lang: Lang): void {

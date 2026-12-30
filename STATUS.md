@@ -49,8 +49,7 @@ pass).
   ronde/siège; EN strings pinned by e2e), replay viewer, scene catalog.
   Unknown paths answer a real 404 (static bilingual `public/404.html` via
   `not_found_handling = "404-page"`); a malformed `/join/…` still gets the
-  shell so the in-app bad-link notice shows. The tab title follows the
-  language (`lang.ts` `stampLang`), except on `/join/…` (server share title).
+  shell so the in-app bad-link notice shows.
   The client reads session tokens as base64url over UTF-8, as the server mints
   them (`net/auth.ts` `tokenPayload`, pinned by `tokenDecode.test.ts`).
   The server reads Google id_token names the same way, so accents and emoji
@@ -127,13 +126,7 @@ pass).
   `/join/*` are unchanged, and a malformed `/join/…` still gets the shell. The
   app is hash-routed, so no real path is lost. Pinned by a Playwright test in
   `join.spec.ts` and server tests in `join.test.ts`.
-- **The tab title follows the player's language** (`b3447bd`): `stampLang` in
-  `lang.ts` sets `<html lang>` and `document.title` from one `T` table, from
-  `initLang`, `applyLang` and `overrideLang`. `/join/…` keeps the server-written
-  share title. `initLang()` therefore runs BEFORE `consumeJoinPath()` in
-  `main.tsx`: that call rewrites the URL to `#room/<code>`, and after it
-  `stampLang` could no longer see the `/join/` path and would overwrite the
-  share title. `langTitle.test.ts` pins it.
+- **The tab title names the screen, in the player's language** (`routeTitle.ts`).
 - **Toolchain.** zod 4 (`f991792`), motion 14 (`a2842ab`), vite-plugin-pwa 2
   (`9381776`), plus two minor-and-patch groups (`bb83f2e`, `28f7358`). The e2e
   job stays pinned to `ubuntu-24.04` (`f776951`: Playwright 1.61 couldn't

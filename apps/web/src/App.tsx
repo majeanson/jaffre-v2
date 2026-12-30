@@ -43,6 +43,7 @@ import { sendLocalAction, startLocalGame, stopLocalGame } from './local/localGam
 import { connect, disconnect, send } from './net/socket.js';
 import { forgetTable } from './net/rooms.js';
 import { reportFunnel } from './net/telemetry.js';
+import { routeTitle } from './routeTitle.js';
 import { leaveVoice } from './voice/rtc.js';
 // Home and the room/practice Table path are the critical path (first paint,
 // and the screen every join/create flow lands on next) and stay eager. Lobby
@@ -136,7 +137,7 @@ function RouteFallback() {
   );
 }
 
-type Route =
+export type Route =
   /** `badLink` carries the hash we couldn't route, so Home can say so once. */
   | { kind: 'home'; badLink: string | null }
   | { kind: 'practice'; seed: number | null }
@@ -460,6 +461,7 @@ function leaveTableFor(code: string): () => void {
 let previousHash = '';
 
 function AppRoutes() {
+  const lang = useCurrentLang();
   const [route, setRoute] = useState<Route>(parseHash());
   const started = useGameStore((s) => s.roster?.started ?? false);
   const viewer = useGameStore((s) => s.viewer);
@@ -477,6 +479,12 @@ function AppRoutes() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  // The one place the tab title is set. It follows the route, not the lazy
+  // chunk, so it already names a screen that is still loading.
+  useEffect(() => {
+    document.title = routeTitle(route, lang);
+  }, [route, lang]);
 
   // Stale '#history' links resolve to the record — rewrite the address bar so
   // the dead hash isn't what gets bookmarked or shared onward. replaceState
