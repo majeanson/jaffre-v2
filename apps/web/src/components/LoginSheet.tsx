@@ -8,12 +8,12 @@ import {
   getRecoveryCode,
   googleLoginUrl,
   isLinked,
-  logOut,
   recoverIdentity,
   startEmailLogin,
   verifyEmailLogin,
 } from '../net/auth.js';
 import { playerName, setPlayerName } from '../net/socket.js';
+import { leaveAccount } from '../pwa/leaveAccount.js';
 import { ICON_BTN_LABELED } from './IconButton.js';
 import { IconUser } from './icons.js';
 import { useScrollLock } from './useScrollLock.js';
@@ -187,10 +187,12 @@ export function LoginSheet({ onClose }: { readonly onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   // Logging out is two-step: the quiet link arms it, the loud button does it.
   const [confirmOut, setConfirmOut] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const links = getLinks();
 
-  const doLogOut = () => {
-    logOut();
+  const doLogOut = async () => {
+    setLeaving(true);
+    await leaveAccount();
     // Full reload so every cached identity (socket, stats, cosmetics) is rebuilt
     // from a clean slate, back on the home screen as a fresh guest.
     location.href = location.pathname + location.search;
@@ -309,11 +311,17 @@ export function LoginSheet({ onClose }: { readonly onClose: () => void }) {
                       type="button"
                       variant="secondary"
                       onClick={() => setConfirmOut(false)}
+                      disabled={leaving}
                       className="flex-1"
                     >
                       {t.cancel}
                     </Cta>
-                    <Cta type="button" onClick={doLogOut} className="flex-1">
+                    <Cta
+                      type="button"
+                      onClick={() => void doLogOut()}
+                      disabled={leaving}
+                      className="flex-1"
+                    >
                       {t.logOutConfirm}
                     </Cta>
                   </div>

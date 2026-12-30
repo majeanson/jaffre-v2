@@ -54,6 +54,7 @@ pass).
   them (`net/auth.ts` `tokenPayload`, pinned by `tokenDecode.test.ts`).
   The server reads Google id_token names the same way, so accents and emoji
   survive sign-in (`auth/login.ts`, pinned by `login.test.ts`).
+  Logging out drops this device's push subscription first (`pwa/leaveAccount.ts`).
   The first-visit practice nudge opens by saying what Jaffre is (a 4-player
   card game) before pointing at bots + the Coach (`home/PracticeNudge.tsx`).
   An open chat announces new lines (`role="log"`) and the slow-down hint

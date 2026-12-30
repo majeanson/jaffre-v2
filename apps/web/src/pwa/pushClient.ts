@@ -18,6 +18,10 @@ export function pushPrefOn(): boolean {
   return localStorage.getItem(PREF_KEY) === 'on';
 }
 
+export function clearPushPref(): void {
+  localStorage.setItem(PREF_KEY, 'off');
+}
+
 /** The server's VAPID public key, or null when push is off/unconfigured. */
 export async function fetchVapidKey(): Promise<string | null> {
   try {
@@ -65,23 +69,36 @@ export async function enablePush(vapidKey: string): Promise<boolean> {
   }
 }
 
-/** Drop this browser's subscription, locally and server-side. */
-export async function disablePush(): Promise<void> {
-  localStorage.setItem(PREF_KEY, 'off');
+/**
+ * Drop this browser's subscription, locally and server-side. Logout passes
+ * `leaving`: the token it already holds (null = none, so skip the server and
+ * never mint one), and a signal that stops a late `ready` from dropping a
+ * subscription the next identity may have made since.
+ */
+export async function disablePush(leaving?: {
+  readonly token: string | null;
+  readonly signal: AbortSignal;
+}): Promise<void> {
+  clearPushPref();
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
-    if (sub === null) return;
+    if (sub === null || leaving?.signal.aborted === true) return;
     const endpoint = sub.endpoint;
-    await sub.unsubscribe();
-    const token = await bearer();
-    if (token !== null) {
+    const tellServer = async () => {
+      const token = leaving !== undefined ? leaving.token : await bearer();
+      if (token === null) return;
       await fetch('/api/push/unsubscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ endpoint }),
+        // Logout navigates right after: let the request outlive the page.
+        keepalive: true,
       });
-    }
+    };
+    // Side by side: either half alone silences this device, so a slow or
+    // failed one must not hold back the other.
+    await Promise.allSettled([sub.unsubscribe(), tellServer()]);
   } catch {
     // Best-effort: the server prunes dead endpoints on its own anyway.
   }
