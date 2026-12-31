@@ -18,6 +18,13 @@ const KEY = 'jaffre-token';
 const RECOVERY_KEY = 'jaffre-recovery';
 const PROFILE_KEY = 'jaffre-profile';
 
+// The "what has this browser already announced" baselines belong to the
+// ACCOUNT that earned them, not the device — left behind, a second
+// account signing in on the same browser would have its own real level
+// ups/unlocks/awards silently swallowed as "already seen", or its whole
+// past announced as new.
+const SEEN_KEYS = ['jaffre-xp-seen', 'jaffre-cosmetics-seen', 'jaffre-progress-seen'] as const;
+
 /** The player's cosmetics: chosen palette colour, an optional painted canvas
  * (data URL), and the chosen card skin + theme. Cached locally so the identity
  * screen paints instantly, and kept in sync with the server on every mint /
@@ -223,7 +230,10 @@ export async function recoverIdentity(
       name: string;
       token: string;
     } & ProfileFields;
-    const stored = storeToken(data);
+    const stored = adoptToken(data);
+    // The server never sends the words back, but it just proved these belong
+    // to this account. Kept exactly as sent: it hashes them as is.
+    localStorage.setItem(RECOVERY_KEY, code);
     // Recovering an identity adopts ITS look on this device — applyProfileCosmetics
     // is what actually cashes that promise; storeProfile alone only cached the
     // data for later screens to read.
@@ -340,7 +350,7 @@ type LoginResponse = { userId: string; name: string; token: string } & ProfileFi
   };
 
 function storeLogin(data: LoginResponse): StoredToken {
-  const stored = storeToken(data);
+  const stored = adoptToken(data);
   // Logging in adopts that account's identity — and its look. A device's
   // local choice only wins during ordinary sessions; the moment you sign
   // into an account, its saved equips take over here.
@@ -403,7 +413,7 @@ export async function consumeLoginFragment(): Promise<StoredToken | null> {
       name?: string;
     };
     if (typeof payload.uid !== 'string' || typeof payload.name !== 'string') return null;
-    const stored = storeToken({ userId: payload.uid, name: payload.name, token });
+    const stored = adoptToken({ userId: payload.uid, name: payload.name, token });
     const res = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } });
     if (res.ok) {
       const data = (await res.json()) as ProfileFields & { links?: AccountLinks };
@@ -436,13 +446,7 @@ export function logOut(): void {
     'jaffre-name',
     'jaffre-last-room',
     'jaffre-tables',
-    // The "what has this browser already announced" baselines belong to the
-    // ACCOUNT that earned them, not the device — left behind, a second
-    // account signing in on the same browser would have its own real level
-    // ups/unlocks/awards silently swallowed as "already seen".
-    'jaffre-xp-seen',
-    'jaffre-cosmetics-seen',
-    'jaffre-progress-seen',
+    ...SEEN_KEYS,
   ])
     localStorage.removeItem(k);
 }
@@ -466,6 +470,22 @@ function storeToken(data: { userId: string; name: string; token: string }): Stor
     exp: payload.exp ?? Date.now() + 89 * DAY_MS,
   };
   localStorage.setItem(KEY, JSON.stringify(stored));
+  return stored;
+}
+
+/**
+ * Store the token of an identity this browser is adopting (3-word restore,
+ * emailed code, Google). Every fresh browser mints its own guest first, so a
+ * different uid means that guest's recovery words and seen baselines must go:
+ * the words would lead back to the wrong account. The same uid (linking, or
+ * restoring your own words) keeps both. Storing comes before clearing because
+ * a malformed token throws there, and a failed login must change nothing.
+ */
+function adoptToken(data: { userId: string; name: string; token: string }): StoredToken {
+  const previous = read();
+  const stored = storeToken(data);
+  if (previous !== null && previous.userId !== stored.userId)
+    for (const k of [RECOVERY_KEY, ...SEEN_KEYS]) localStorage.removeItem(k);
   return stored;
 }
 

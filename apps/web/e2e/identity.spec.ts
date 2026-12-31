@@ -108,6 +108,11 @@ test('a recovery code restores the same identity (uid + name) in a fresh browser
   expect(me.userId).toBe(uidA);
   expect(me.name).toBe('Marc-e2e');
 
+  // B's abandoned guest words are gone: the device now holds, and shows, A's.
+  await expect.poll(() => codeOf(b).catch(() => null)).toBe(words);
+  await b.getByRole('button', { name: 'Log in' }).click();
+  await expect(b.getByTestId('recovery-code')).toHaveText(words);
+
   await contextB.close();
 });
 
