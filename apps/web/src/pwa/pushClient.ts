@@ -10,6 +10,10 @@ import { playerName } from '../net/socket.js';
 
 const PREF_KEY = 'jaffre-push';
 
+/** Longest an identity change waits for push: `serviceWorker.ready` never
+ * settles when no worker is registered (dev, webdriver). */
+const PUSH_WAIT_MS = 2000;
+
 export function pushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
@@ -20,6 +24,21 @@ export function pushPrefOn(): boolean {
 
 export function clearPushPref(): void {
   localStorage.setItem(PREF_KEY, 'off');
+}
+
+/** Run `work`, but stop waiting after PUSH_WAIT_MS and abort its signal, so
+ * whatever settles later knows it no longer has a say. */
+export async function withinPushWait(work: (signal: AbortSignal) => Promise<void>): Promise<void> {
+  const late = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      late.abort();
+      resolve();
+    }, PUSH_WAIT_MS);
+  });
+  await Promise.race([work(late.signal), timeout]);
+  clearTimeout(timer);
 }
 
 /** The server's VAPID public key, or null when push is off/unconfigured. */
@@ -67,6 +86,46 @@ export async function enablePush(vapidKey: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * Point this browser's existing subscription at the identity just adopted
+ * (3-word restore, emailed code, Google): the server keys rows on endpoint, so
+ * re-posting moves the row to the new uid. Call it once the new token is
+ * stored, before the reload. Never prompts, subscribes or mints. If the move
+ * can't be confirmed in time, alerts go off here: the toggle must not claim
+ * alerts the new account won't get, nor the old account's keep arriving.
+ */
+export async function movePushToSession(): Promise<void> {
+  if (!pushSupported() || !pushPrefOn()) return;
+  await withinPushWait(async (signal) => {
+    let sub: PushSubscription | null = null;
+    const giveUp = async () => {
+      clearPushPref();
+      // Best-effort: the pref is already off, and a login must not fail here.
+      await sub?.unsubscribe().catch(() => false);
+    };
+    signal.addEventListener('abort', () => void giveUp());
+    try {
+      const token = getSessionToken();
+      const reg = await navigator.serviceWorker.ready;
+      if (signal.aborted) return;
+      sub = await reg.pushManager.getSubscription();
+      if (signal.aborted) return;
+      if (sub !== null && token !== null) {
+        const res = await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify(sub.toJSON()),
+          signal,
+        });
+        if (res.ok) return;
+      }
+    } catch {
+      // Same outcome as a refusal: fall through and switch alerts off.
+    }
+    if (!signal.aborted) await giveUp();
+  });
 }
 
 /**

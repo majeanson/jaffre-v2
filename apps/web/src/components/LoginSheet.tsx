@@ -14,6 +14,7 @@ import {
 } from '../net/auth.js';
 import { playerName, setPlayerName } from '../net/socket.js';
 import { leaveAccount } from '../pwa/leaveAccount.js';
+import { movePushToSession } from '../pwa/pushClient.js';
 import { ICON_BTN_LABELED } from './IconButton.js';
 import { IconUser } from './icons.js';
 import { useScrollLock } from './useScrollLock.js';
@@ -238,7 +239,8 @@ export function LoginSheet({ onClose }: { readonly onClose: () => void }) {
     setEmailBusy(true);
     setEmailError(null);
     const result = await verifyEmailLogin(email.trim(), code.trim());
-    setEmailBusy(false);
+    // A success stays busy until the reload, so a second tap does nothing.
+    if (typeof result === 'string') setEmailBusy(false);
     if (result === 'wrong') setEmailError(t.wrong);
     else if (result === 'error') setEmailError(t.unreachable);
     else if (result === 'expired') {
@@ -247,6 +249,7 @@ export function LoginSheet({ onClose }: { readonly onClose: () => void }) {
       setCode('');
     } else {
       setPlayerName(result.name);
+      await movePushToSession();
       location.reload();
     }
   };
@@ -258,13 +261,15 @@ export function LoginSheet({ onClose }: { readonly onClose: () => void }) {
     setWordsBusy(true);
     setWordsError(null);
     const name = wordsName.trim();
-    void recoverIdentity(trimmed, name === '' ? undefined : name).then((result) => {
-      setWordsBusy(false);
+    void recoverIdentity(trimmed, name === '' ? undefined : name).then(async (result) => {
       if (result === 'mismatch' || result === 'error') {
+        setWordsBusy(false);
         setWordsError(result === 'mismatch' ? t.recoverError : t.unreachable);
         return;
       }
+      // Still busy until the reload, so a second tap does nothing.
       setPlayerName(result.name);
+      await movePushToSession();
       location.reload();
     });
   };

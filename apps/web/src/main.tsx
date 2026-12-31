@@ -32,6 +32,7 @@ import { consumeEmbedParams } from './embed.js';
 import { consumeJoinPath } from './joinPath.js';
 import { initInstallCapture } from './pwa/install.js';
 import { initBadge } from './pwa/badge.js';
+import { movePushToSession } from './pwa/pushClient.js';
 
 // An embedder (dads) puts the player's name in the query string. Adopt it
 // BEFORE consumeJoinPath, which rewrites the URL and drops the search with it,
@@ -55,9 +56,10 @@ initInstallCapture();
 initBadge();
 // Google's OAuth callback bounces back with #login=<token> — adopt that
 // identity before anything renders, then reload cosmetics for it.
-void consumeLoginFragment().then((identity) => {
+void consumeLoginFragment().then(async (identity) => {
   if (identity !== null) {
     setPlayerName(identity.name);
+    await movePushToSession();
     location.reload();
   }
 });

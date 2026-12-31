@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Cta, WordPlate, useLang, type Lang } from '@jaffre/ui';
 import { getGuestToken, getRecoveryCode, recoverIdentity } from '../net/auth.js';
 import { playerName, setPlayerName } from '../net/socket.js';
+import { movePushToSession } from '../pwa/pushClient.js';
 
 /**
  * A forced state for the scene viewer — lets the design surface stage the
@@ -118,13 +119,14 @@ export function RecoveryCard({ stage }: RecoveryCardProps) {
     setError(null);
     const trimmedName = enteredName.trim();
     void recoverIdentity(trimmedCode, trimmedName === '' ? undefined : trimmedName).then(
-      (result) => {
-        setBusy(false);
+      async (result) => {
         if (result === 'mismatch' || result === 'error') {
+          setBusy(false);
           setError(result === 'mismatch' ? t.recoverError : t.unreachable);
           return;
         }
         setPlayerName(result.name);
+        await movePushToSession();
         location.reload();
       },
     );

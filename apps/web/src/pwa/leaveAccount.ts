@@ -1,9 +1,11 @@
 import { getSessionToken, logOut } from '../net/auth.js';
-import { clearPushPref, disablePush, pushPrefOn, pushSupported } from './pushClient.js';
-
-/** Longest logout waits for push: `serviceWorker.ready` never settles when no
- * worker is registered (dev, webdriver). */
-const PUSH_WAIT_MS = 2000;
+import {
+  clearPushPref,
+  disablePush,
+  pushPrefOn,
+  pushSupported,
+  withinPushWait,
+} from './pushClient.js';
 
 let leaving: Promise<void> | null = null;
 
@@ -11,16 +13,7 @@ async function dropPush(): Promise<void> {
   if (!pushPrefOn()) return;
   if (!pushSupported()) return clearPushPref();
   const token = getSessionToken();
-  const late = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<void>((resolve) => {
-    timer = setTimeout(() => {
-      late.abort();
-      resolve();
-    }, PUSH_WAIT_MS);
-  });
-  await Promise.race([disablePush({ token, signal: late.signal }), timeout]);
-  clearTimeout(timer);
+  await withinPushWait((signal) => disablePush({ token, signal }));
 }
 
 /**
