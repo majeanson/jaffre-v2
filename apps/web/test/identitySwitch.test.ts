@@ -17,6 +17,9 @@ const SEEN = {
   'jaffre-cosmetics-seen': '["classic"]',
   'jaffre-progress-seen': '{"level":2,"awards":[],"cosmetics":[]}',
 };
+const LINKS_A = { email: 'a@example.com', google: false };
+const LINKS_B = { email: null, google: true };
+const NO_LINKS = { email: null, google: false };
 /** Out of this rule's reach: no identity switch may touch them. */
 const UNTOUCHED = { 'jaffre-tables': '["ABCD"]', 'jaffre-last-room': 'ABCD' };
 
@@ -100,11 +103,38 @@ describe('restoring from three words', () => {
     ['a server failure', { error: 'x' }, 500, 'error'],
     ['an unreadable token', { ...login(OTHER), token: '%%%' }, 200, 'error'],
   ])('%s changes nothing', async (_what, body, status, expected) => {
+    store.set('jaffre-links', JSON.stringify(LINKS_A));
     const before = new Map(store);
     answer(body, status);
     const { recoverIdentity } = await import('../src/net/auth.js');
     expect(await recoverIdentity(OTHER_WORDS)).toBe(expected);
     expect(store).toEqual(before);
+  });
+});
+
+describe('the cached links after a restore', () => {
+  it('a linked account brings its own', async () => {
+    answer({ ...login(OTHER), links: LINKS_B });
+    const { getLinks, isLinked, recoverIdentity } = await import('../src/net/auth.js');
+    expect(isLinked()).toBe(false);
+    await recoverIdentity(OTHER_WORDS);
+    expect(getLinks()).toEqual(LINKS_B);
+    expect(isLinked()).toBe(true);
+    // Hidden by the sheet once linked, but still this account's way back.
+    expect(store.get('jaffre-recovery')).toBe(OTHER_WORDS);
+  });
+
+  it.each([
+    ['a different, unlinked account clears the label', OTHER, { links: NO_LINKS }, NO_LINKS],
+    ['a different account without links (older server) clears it', OTHER, {}, NO_LINKS],
+    ['the same account without links keeps it', GUEST, {}, LINKS_A],
+    ['the same account takes fresh links', GUEST, { links: LINKS_B }, LINKS_B],
+  ])('%s', async (_what, uid, extra, expected) => {
+    store.set('jaffre-links', JSON.stringify(LINKS_A));
+    answer({ ...login(uid), ...extra });
+    const { getLinks, recoverIdentity } = await import('../src/net/auth.js');
+    expect(await recoverIdentity(OTHER_WORDS)).toMatchObject({ userId: uid });
+    expect(getLinks()).toEqual(expected);
   });
 });
 
@@ -127,13 +157,29 @@ describe('logging in with an emailed code', () => {
 });
 
 describe('coming back from Google', () => {
-  it('a different uid drops baselines and words', async () => {
+  function returnAs(uid: string): void {
     vi.stubGlobal('location', {
-      hash: `#login=${encodeURIComponent(token(OTHER))}`,
+      hash: `#login=${encodeURIComponent(token(uid))}`,
       pathname: '/',
       search: '',
     });
     vi.stubGlobal('history', { replaceState: vi.fn() });
+  }
+
+  it.each([
+    ['a different uid loses the old label', OTHER, NO_LINKS],
+    ['the same uid keeps its label', GUEST, LINKS_A],
+  ])('when /me fails, %s', async (_what, uid, expected) => {
+    store.set('jaffre-links', JSON.stringify(LINKS_A));
+    returnAs(uid);
+    answer({ error: 'x' }, 500);
+    const { consumeLoginFragment, getLinks } = await import('../src/net/auth.js');
+    expect(await consumeLoginFragment()).toMatchObject({ userId: uid });
+    expect(getLinks()).toEqual(expected);
+  });
+
+  it('a different uid drops baselines and words', async () => {
+    returnAs(OTHER);
     answer({ links: { email: null, google: true } });
     const { consumeLoginFragment } = await import('../src/net/auth.js');
     expect(await consumeLoginFragment()).toMatchObject({ userId: OTHER });

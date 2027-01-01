@@ -180,6 +180,33 @@ test('a chosen colour persists server-side and follows a recovery into a fresh b
   await contextB.close();
 });
 
+test('restoring a linked account reads as linked after the reload', async ({ page }) => {
+  // Linking needs a real provider, so only `links` is stubbed onto the real answer.
+  await page.route('**/api/auth/recover', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as object;
+    await route.fulfill({
+      response,
+      json: { ...body, links: { email: 'player@example.com', google: false } },
+    });
+  });
+  await page.goto('/');
+  await expect.poll(() => codeOf(page)).toMatch(CODE_RE);
+  const words = (await codeOf(page)) ?? '';
+
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('button', { name: 'I have a 3-word code' }).click();
+  await page.getByPlaceholder('lampe-tricot-hibou').fill(words);
+  const reloaded = page.waitForEvent('load');
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await reloaded;
+
+  await expect(page.getByRole('button', { name: '✓ Linked' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log in' })).toHaveCount(0);
+  // The sheet hides the words once linked; they stay stored all the same.
+  expect(await codeOf(page)).toBe(words);
+});
+
 test('a wrong code shows the error and keeps the current identity', async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();

@@ -116,8 +116,9 @@ export async function handleGuestAuth(request: Request, env: Env): Promise<Respo
 }
 
 /**
- * POST /api/auth/recover {code, name?} → same shape as guest (minus
- * recoveryCode) for the uid whose recovery hash matches. 404 on miss.
+ * POST /api/auth/recover {code, name?} → same shape as an email login (guest
+ * minus recoveryCode, plus the account `links`) for the uid whose recovery
+ * hash matches. 404 on miss, with nothing about any account.
  */
 export async function handleRecover(request: Request, env: Env): Promise<Response> {
   if (!isUsableSecret(env.SESSION_SECRET)) return noSecret();
@@ -163,7 +164,8 @@ export async function handleRecover(request: Request, env: Env): Promise<Respons
   const exp = Date.now() + SESSION_TTL_MS;
   const token = await mintToken({ uid: row.id, name: finalName, exp }, env.SESSION_SECRET);
   const profile = await readProfile(env, row.id);
-  return Response.json({ userId: row.id, name: finalName, token, exp, ...profile });
+  const links = await readLinks(env, row.id);
+  return Response.json({ userId: row.id, name: finalName, token, exp, ...profile, links });
 }
 
 /** Which login methods (beyond guest) this deployment can offer — lets the

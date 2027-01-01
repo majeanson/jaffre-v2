@@ -28,6 +28,7 @@ interface GuestResponse {
   readonly paint: string | null;
   readonly cardSkin: string | null;
   readonly theme: string | null;
+  readonly links?: { readonly email: string | null; readonly google: boolean };
 }
 
 async function saveProfile(
@@ -149,9 +150,35 @@ describe('POST /api/auth/recover', () => {
     expect(data.name).toBe('Davey');
   });
 
-  it('404s on an unknown code', async () => {
+  it('says an unlinked guest has no links', async () => {
+    const minted = (await (await guest('Erin')).json()) as GuestResponse;
+    const data = (await (await recover(minted.recoveryCode as string)).json()) as GuestResponse;
+    expect(data.links).toEqual({ email: null, google: false });
+  });
+
+  it('returns the linked email', async () => {
+    const minted = (await (await guest('Fay')).json()) as GuestResponse;
+    await testEnv.DB.prepare('UPDATE users SET email = ?1 WHERE id = ?2')
+      .bind('fay@example.com', minted.userId)
+      .run();
+    const data = (await (await recover(minted.recoveryCode as string)).json()) as GuestResponse;
+    expect(data.links).toEqual({ email: 'fay@example.com', google: false });
+  });
+
+  it('says Google is linked without exposing the Google id', async () => {
+    const minted = (await (await guest('Gus')).json()) as GuestResponse;
+    await testEnv.DB.prepare('UPDATE users SET google_sub = ?1 WHERE id = ?2')
+      .bind('google-sub-recover-1', minted.userId)
+      .run();
+    const text = await (await recover(minted.recoveryCode as string)).text();
+    expect((JSON.parse(text) as GuestResponse).links).toEqual({ email: null, google: true });
+    expect(text).not.toContain('google-sub-recover-1');
+  });
+
+  it('404s on an unknown code, with nothing about any account', async () => {
     const res = await recover('nope-nope-nope');
     expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'Unknown recovery code' });
   });
 });
 

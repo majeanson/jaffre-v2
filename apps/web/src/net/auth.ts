@@ -225,11 +225,7 @@ export async function recoverIdentity(
     });
     if (res.status === 404 || res.status === 400) return 'mismatch';
     if (!res.ok) return 'error';
-    const data = (await res.json()) as {
-      userId: string;
-      name: string;
-      token: string;
-    } & ProfileFields;
+    const data = (await res.json()) as LoginResponse;
     const stored = adoptToken(data);
     // The server never sends the words back, but it just proved these belong
     // to this account. Kept exactly as sent: it hashes them as is.
@@ -239,6 +235,7 @@ export async function recoverIdentity(
     // data for later screens to read.
     const profile = storeProfile(profileFrom(data));
     applyProfileCosmetics(profile);
+    if (data.links !== undefined) storeLinks(data.links);
     return stored;
   } catch {
     return 'error';
@@ -512,16 +509,18 @@ function storeToken(data: { userId: string; name: string; token: string }): Stor
 /**
  * Store the token of an identity this browser is adopting (3-word restore,
  * emailed code, Google). Every fresh browser mints its own guest first, so a
- * different uid means that guest's recovery words and seen baselines must go:
- * the words would lead back to the wrong account. The same uid (linking, or
- * restoring your own words) keeps both. Storing comes before clearing because
- * a malformed token throws there, and a failed login must change nothing.
+ * different uid means that guest's recovery words, seen baselines and cached
+ * links must go: the words would lead back to the wrong account, and the links
+ * would name someone else's login. The caller then stores the new account's
+ * links, if the server sent any. The same uid (linking, or restoring your own
+ * words) keeps all three. Storing comes before clearing because a malformed
+ * token throws there, and a failed login must change nothing.
  */
 function adoptToken(data: { userId: string; name: string; token: string }): StoredToken {
   const previous = read();
   const stored = storeToken(data);
   if (previous !== null && previous.userId !== stored.userId)
-    for (const k of [RECOVERY_KEY, ...SEEN_KEYS]) localStorage.removeItem(k);
+    for (const k of [RECOVERY_KEY, LINKS_KEY, ...SEEN_KEYS]) localStorage.removeItem(k);
   return stored;
 }
 
