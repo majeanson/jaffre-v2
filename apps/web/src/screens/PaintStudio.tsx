@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Cta, Panel, useLang, type Lang } from '@jaffre/ui';
 import { useDismissLayer } from '../keys/layers.js';
-import { getProfile, saveProfile } from '../net/auth.js';
+import { getProfile, saveProfileChecked } from '../net/auth.js';
 import { emptyGrid } from '../paint/model.js';
 import { gridToDataUrl, parsePaint } from '../paint/svg.js';
 import { importImageToGrid } from '../paint/importImage.js';
@@ -22,12 +22,19 @@ import { TemplateRow } from '../paint/TemplateRow.js';
 
 const DEFAULT_COLOR = '#7a6ff0';
 
+/** The header's button row. It must wrap: the French buttons are wider than
+ * 360px, and focusing the one cut off scrolled the whole screen sideways. */
+const ACTIONS = 'flex flex-wrap items-center gap-[0.5em]';
+
 const T: Record<
   Lang,
   {
     title: string;
     surface: string;
     save: string;
+    saving: string;
+    saveFailed: string;
+    removeFailed: string;
     remove: string;
     back: string;
     discardQ: string;
@@ -46,6 +53,9 @@ const T: Record<
     title: 'Paint Studio',
     surface: 'Your avatar',
     save: 'Save',
+    saving: 'Saving…',
+    saveFailed: "Couldn't save your painting. Try again.",
+    removeFailed: "Couldn't remove your painting. Try again.",
     remove: 'Remove',
     back: 'Back',
     discardQ: 'Discard your changes?',
@@ -63,6 +73,9 @@ const T: Record<
     title: 'Atelier pixel',
     surface: 'Ton avatar',
     save: 'Sauvegarder',
+    saving: 'Sauvegarde…',
+    saveFailed: "Ta peinture n'est pas sauvegardée. Réessaie.",
+    removeFailed: "Ta peinture n'a pas été retirée. Réessaie.",
     remove: 'Retirer',
     back: 'Retour',
     discardQ: 'Abandonner tes changements?',
@@ -99,23 +112,66 @@ export function PaintStudio({ onLeave }: PaintStudioProps) {
   // gets the same inline confirm the dirty back-guard uses.
   const [confirmRemove, setConfirmRemove] = useState(false);
 
+  // The attempt in flight, and the last one the account did not take.
+  const [busy, setBusy] = useState<'save' | 'remove' | null>(null);
+  const [failed, setFailed] = useState<'save' | 'remove' | null>(null);
+
   // Unsaved work = pixel edits OR a colour pick not yet saved. The colour is
   // deferred exactly like the pixels — it used to persist on tap, which made
   // the back-guard's "Discard" a lie (the "discarded" colour stayed saved).
-  const dirty = state.dirty || baseColor !== (profile.color ?? DEFAULT_COLOR);
+  // An attempt in flight or refused is unsaved too: a Remove edits nothing here.
+  const dirty =
+    state.dirty ||
+    baseColor !== (profile.color ?? DEFAULT_COLOR) ||
+    busy !== null ||
+    failed !== null;
 
   const chooseBg = (hex: string) => setBaseColor(hex);
 
-  const save = () => {
-    void saveProfile({ paint: gridToDataUrl(state.grid), color: baseColor });
-    onLeave();
+  // Browser-back can leave while a save is pending: its late answer must not
+  // pull the player away from wherever they went.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  // A ref, not `busy`: a second tap can land before the disabled state renders.
+  const inFlight = useRef(false);
+  const submit = async (action: 'save' | 'remove', paint: string | null) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(action);
+    setFailed(null);
+    // It only throws when the browser refuses the cache write (storage full).
+    const result = await saveProfileChecked({ paint, color: baseColor }).catch(
+      () => 'failed' as const,
+    );
+    inFlight.current = false;
+    if (!mounted.current) return;
+    if (result !== 'failed') {
+      onLeave();
+      return;
+    }
+    setBusy(null);
+    setFailed(action);
+    setConfirmRemove(false);
   };
-  const remove = () => {
-    // Remove takes the painting, not the look — the colour you chose (and saw
-    // in the preview strip) still saves.
-    void saveProfile({ paint: null, color: baseColor });
-    onLeave();
-  };
+  const save = () => void submit('save', gridToDataUrl(state.grid));
+  // Remove takes the painting, not the look — the colour you chose (and saw
+  // in the preview strip) still saves.
+  const remove = () => void submit('remove', null);
+
+  // Disabling the tapped button drops its focus to <body>. After a failure,
+  // hand it to the button that retries, unless the player has moved on.
+  const actionsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (failed === null || document.activeElement !== document.body) return;
+    actionsRef.current?.querySelector<HTMLElement>(`[data-retry="${failed}"]`)?.focus();
+  }, [failed]);
+
   const back = () => {
     if (dirty) setConfirmLeave(true);
     else onLeave();
@@ -130,6 +186,8 @@ export function PaintStudio({ onLeave }: PaintStudioProps) {
   useDismissLayer(
     confirmRef,
     () => {
+      // Too late to keep it: the removal is already on its way.
+      if (busy !== null) return;
       setConfirmLeave(false);
       setConfirmRemove(false);
     },
@@ -172,7 +230,7 @@ export function PaintStudio({ onLeave }: PaintStudioProps) {
           {t.title}
         </h1>
         {confirmLeave ? (
-          <div ref={confirmRef} className="flex items-center gap-[0.5em]">
+          <div ref={confirmRef} className={ACTIONS}>
             <span className="text-(length:--text-fluid-sm) text-(--color-ap-muted)">
               {t.discardQ}
             </span>
@@ -184,34 +242,57 @@ export function PaintStudio({ onLeave }: PaintStudioProps) {
             </Cta>
           </div>
         ) : confirmRemove ? (
-          <div ref={confirmRef} className="flex items-center gap-[0.5em]">
+          <div ref={confirmRef} className={ACTIONS}>
             <span className="text-(length:--text-fluid-sm) text-(--color-ap-muted)">
               {t.removeQ}
             </span>
-            <Cta type="button" variant="secondary" onClick={remove}>
+            <Cta type="button" variant="secondary" onClick={remove} disabled={busy !== null}>
               {t.removeYes}
             </Cta>
-            <Cta type="button" onClick={() => setConfirmRemove(false)}>
+            <Cta type="button" onClick={() => setConfirmRemove(false)} disabled={busy !== null}>
               {t.keep}
             </Cta>
           </div>
         ) : (
-          <div className="flex items-center gap-[0.5em]">
-            <Cta type="button" variant="secondary" onClick={() => setConfirmRemove(true)}>
+          <div ref={actionsRef} className={ACTIONS}>
+            <Cta
+              type="button"
+              variant="secondary"
+              onClick={() => setConfirmRemove(true)}
+              disabled={busy !== null}
+              data-retry="remove"
+            >
               {t.remove}
             </Cta>
-            <Cta type="button" variant="secondary" onClick={back}>
+            <Cta type="button" variant="secondary" onClick={back} disabled={busy !== null}>
               {t.back}
             </Cta>
-            <Cta type="button" onClick={save} data-testid="paint-save">
-              {t.save}
+            <Cta
+              type="button"
+              onClick={save}
+              disabled={busy !== null}
+              data-retry="save"
+              data-testid="paint-save"
+            >
+              {busy === 'save' ? t.saving : t.save}
             </Cta>
           </div>
+        )}
+        {failed !== null && (
+          <p
+            role="alert"
+            className="basis-full text-(length:--text-fluid-sm) text-(--color-ap-danger-text)"
+          >
+            {failed === 'save' ? t.saveFailed : t.removeFailed}
+          </p>
         )}
       </header>
 
       {legacyPaint !== null && showLegacy && (
-        <div className="mx-[clamp(0.75rem,3vw,1.5rem)] mb-[0.6em] flex flex-wrap items-center justify-between gap-[0.6em] rounded-(--radius-ap-panel) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) px-[1em] py-[0.7em] shadow-(--shadow-ap-sm)">
+        <div
+          inert={busy !== null}
+          className="mx-[clamp(0.75rem,3vw,1.5rem)] mb-[0.6em] flex flex-wrap items-center justify-between gap-[0.6em] rounded-(--radius-ap-panel) border-2 border-(--color-ap-ink) bg-(--color-ap-panel) px-[1em] py-[0.7em] shadow-(--shadow-ap-sm)"
+        >
           <span className="text-(length:--text-fluid-sm)">{t.legacyQ}</span>
           <span className="flex items-center gap-[0.5em]">
             <Cta type="button" variant="secondary" onClick={() => setShowLegacy(false)}>
@@ -224,8 +305,13 @@ export function PaintStudio({ onLeave }: PaintStudioProps) {
         </div>
       )}
 
-      {/* Body: grid + controls. Column on phones, row from lg. */}
-      <div className="flex min-h-0 flex-1 flex-col gap-[clamp(0.6rem,2vw,1.25rem)] px-[clamp(0.75rem,3vw,1.5rem)] pb-[clamp(0.75rem,2vw,1.5rem)] lg:flex-row lg:items-stretch">
+      {/* Body: grid + controls. Column on phones, row from lg. Inert while an
+          attempt is pending: a stroke drawn after the save was sent would be
+          lost when it lands and the studio closes. */}
+      <div
+        inert={busy !== null}
+        className="flex min-h-0 flex-1 flex-col gap-[clamp(0.6rem,2vw,1.25rem)] px-[clamp(0.75rem,3vw,1.5rem)] pb-[clamp(0.75rem,2vw,1.5rem)] lg:flex-row lg:items-stretch"
+      >
         {/* Grid — square, capped by both width and height so nothing scrolls. */}
         <div className="flex shrink-0 items-center justify-center lg:min-w-0 lg:flex-1">
           {/* The lg height cap also minds the width budget: at the 1024 rail a

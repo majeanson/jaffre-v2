@@ -245,13 +245,16 @@ export async function recoverIdentity(
   }
 }
 
-/**
- * Persist a colour and/or painting for the current identity. Optimistically
- * updates the local cache first (so the UI reflects the choice immediately),
- * then POSTs it under the Bearer token. Returns the saved profile, or the
- * local cache unchanged when there is no token / the request fails.
- */
-export async function saveProfile(patch: ProfileFields): Promise<Profile> {
+/** What became of a save. 'saved' = the account took it; 'local' = there is no
+ * account store to take it (no token, or a 503 no-secret / no-DB server), so
+ * this browser's copy is the real one; 'failed' = the account never took it. */
+export type SaveResult = 'saved' | 'local' | 'failed';
+
+/** Both save functions below: write the cache optimistically, then POST. */
+async function pushProfile(
+  patch: ProfileFields,
+  signal?: AbortSignal,
+): Promise<{ result: SaveResult; profile: Profile }> {
   const current = getProfile();
   const optimistic: Profile = {
     color: patch.color !== undefined ? patch.color : current.color,
@@ -266,19 +269,52 @@ export async function saveProfile(patch: ProfileFields): Promise<Profile> {
   };
   storeProfile(optimistic);
   const token = read()?.token;
-  if (token === undefined) return optimistic;
+  if (token === undefined) return { result: 'local', profile: optimistic };
   try {
     const res = await fetch('/api/profile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(patch),
+      ...(signal !== undefined ? { signal } : {}),
     });
-    if (!res.ok) return optimistic; // 503 no-secret / 401 — keep the local look
+    if (!res.ok) return { result: res.status === 503 ? 'local' : 'failed', profile: optimistic };
     const data = (await res.json()) as ProfileFields;
-    return storeProfile(profileFrom(data));
+    return { result: 'saved', profile: storeProfile(profileFrom(data)) };
   } catch {
-    return optimistic;
+    return { result: 'failed', profile: optimistic };
   }
+}
+
+/**
+ * Persist a colour and/or painting for the current identity. Optimistically
+ * updates the local cache first (so the UI reflects the choice immediately),
+ * then POSTs it under the Bearer token. Returns the saved profile, or the
+ * local cache unchanged when there is no token / the request fails.
+ */
+export async function saveProfile(patch: ProfileFields): Promise<Profile> {
+  return (await pushProfile(patch)).profile;
+}
+
+const SAVE_TIMEOUT_MS = 8_000;
+
+/**
+ * saveProfile for a caller that waits for the verdict. A look the account
+ * never took would be overwritten by the next mint, so 'failed' (which
+ * includes no answer in time) puts the previous cached profile back, unless
+ * something else has written the cache since.
+ */
+export async function saveProfileChecked(patch: ProfileFields): Promise<SaveResult> {
+  const previous = localStorage.getItem(PROFILE_KEY);
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), SAVE_TIMEOUT_MS);
+  const { result, profile } = await pushProfile(patch, abort.signal).finally(() =>
+    clearTimeout(timer),
+  );
+  if (result === 'failed' && localStorage.getItem(PROFILE_KEY) === JSON.stringify(profile)) {
+    if (previous === null) localStorage.removeItem(PROFILE_KEY);
+    else localStorage.setItem(PROFILE_KEY, previous);
+  }
+  return result;
 }
 
 /* ── Real login (optional, on top of guest) ───────────────────────────── */

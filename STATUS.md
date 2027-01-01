@@ -57,6 +57,7 @@ pass).
   Logging out drops this device's push subscription first (`pwa/leaveAccount.ts`).
   Switching accounts moves it to the new one, or turns alerts off (`pwa/pushClient.ts`).
   Switching accounts drops the old one's words and seen baselines (`net/auth.ts`).
+  The Paint Studio leaves only once the account has the painting; a refused save stays put and says so (`net/auth.ts` `saveProfileChecked`).
   The first-visit practice nudge opens by saying what Jaffre is (a 4-player
   card game) before pointing at bots + the Coach (`home/PracticeNudge.tsx`).
   An open chat announces new lines (`role="log"`) and the slow-down hint
